@@ -194,10 +194,18 @@ def plan_archive(root: str | Path, model: str, name: str, hpss_dir: str, *, min_
     scan = scan_directory(base, name)
     plan = ArchivePlan(model, name, base, hpss_tar_path(hpss_dir, model, name), scan.members, scan.links, scan.empty_dirs, scan.bytes,
                        problems=list(scan.problems), warnings=list(scan.warnings))
+    return judge_plan(plan, scan.newest, min_age_min, now)
+
+
+def judge_plan(plan: ArchivePlan, newest: float, min_age_min: float, now: float) -> ArchivePlan:
+    """Judge a filled-in plan against the age rule and the limits of htar (member count, bundle size).
+
+    Inputs: ``plan`` with its members and bytes; ``newest`` the newest modification time of the members; ``min_age_min`` (a younger newest file
+    means ``skip``); ``now`` the current time. Output: the same plan with ``skip``, ``problems``, ``warnings`` and ``newest_age_min`` set."""
     if not plan.members:
         plan.skip = "no files in this directory"
         return plan
-    plan.newest_age_min = (now - scan.newest) / 60.0
+    plan.newest_age_min = (now - newest) / 60.0
     if plan.newest_age_min < min_age_min:
         plan.skip = f"newest file is {plan.newest_age_min:.0f} min old (< {min_age_min:.0f}): still being written?"
     if len(plan.members) + 1 > MEMBERS_HARD:

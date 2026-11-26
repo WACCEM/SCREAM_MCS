@@ -101,16 +101,29 @@ def make_job(info: H.ArchiveInfo, args: argparse.Namespace, dest_base: Path, wor
     if rc != 0:
         raise H.HpssError(f"cannot list {info.path} (htar -t exited {rc}): {out.strip()[-200:]}")
     members = H.parse_htar_list(out)
-    # The requested paths that belong to this archive (the first component is the directory name)
-    mine = [p for p in args.paths if p.strip("/").split("/")[0] == info.name]
+    # An archive normally holds <name>/... . An archive of selected sub-folders (<name> = mcs_tbpf_hr2p0_mcstracking_1deg, written by
+    # hpss_e3sm_backup_1deg.py) keeps its members below another directory, which may exist in --dest already: its restore units are the
+    # folders that hold the files, not <name>
+    own_folder = all(m.startswith(info.name + "/") for m in members)
+    # The requested paths that belong to this archive (by the first component, or for sub-folder archives by the members below the path)
+    if own_folder:
+        mine = [p for p in args.paths if p.strip("/").split("/")[0] == info.name]
+    else:
+        mine = [p for p in args.paths if any(m == p.strip("/") or m.startswith(p.strip("/") + "/") for m in members)]
     if args.paths and not mine:
         return None
     plan = H.plan_extract(info, members, mine)
     if not plan.files:
         return None
     expected: dict[str, int] = {}
+    # count the wanted members per restore unit: the requested path (or the whole directory), for sub-folder archives the folder of the file
     for m in plan.files:
-        key = next((p.strip("/") for p in mine if m == p.strip("/") or m.startswith(p.strip("/") + "/")), info.name) if mine else info.name
+        if not own_folder:
+            key = m.rsplit("/", 1)[0]
+        elif mine:
+            key = next((p.strip("/") for p in mine if m == p.strip("/") or m.startswith(p.strip("/") + "/")), info.name)
+        else:
+            key = info.name
         expected[key] = expected.get(key, 0) + 1
     # What already exists in the destination is left alone
     skipped = []
@@ -120,7 +133,8 @@ def make_job(info: H.ArchiveInfo, args: argparse.Namespace, dest_base: Path, wor
             if target.is_dir() and any(target.iterdir()) or (target.is_file()):
                 skipped.append(key)
         if skipped:
-            keep = [p for p in (mine or [info.name]) if p.strip("/") not in skipped]
+            units = (mine or [info.name]) if own_folder else list(expected)
+            keep = [p for p in units if p.strip("/") not in skipped]
             for key in skipped:
                 expected.pop(key, None)
             plan = H.plan_extract(info, members, keep) if keep else H.ExtractPlan(info, [], [], whole=False)
@@ -157,7 +171,8 @@ def extract(job: Job, dest_base: Path, work: Path, args: argparse.Namespace) -> 
     # The links and empty directories of the manifest, below the requested paths only
     prefixes = [] if job.plan.whole else [n.rstrip("/") for n in job.plan.names]
     relink_to = dest_base if args.relink else None
-    counts = H.apply_manifest(job.manifest, dest_base, prefixes if prefixes else [job.plan.archive.name], relink_to, args.overwrite) if (job.manifest.links or job.manifest.empty_dirs) else {}
+    # (no prefixes = the whole archive = every entry of its manifest)
+    counts = H.apply_manifest(job.manifest, dest_base, prefixes, relink_to, args.overwrite) if (job.manifest.links or job.manifest.empty_dirs) else {}
     note = f"{sum(job.expected.values())} files in {len(job.expected)} path(s)"
     if any(counts.values()):
         note += ", links " + ", ".join(f"{k} {v}" for k, v in counts.items() if v)

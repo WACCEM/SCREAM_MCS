@@ -139,6 +139,22 @@ def write_archive(plan: H.ArchivePlan, work: Path, crc: bool = True, verify_exis
     return Result(plan, status, time.time() - t0, f"{after[name][0] / 1e9:.1f} GB" + (f", {len(plan.links)} links in the manifest" if plan.links else ""))
 
 
+def write_report(results: list[Result], work: Path, prefix: str = "backup") -> Path:
+    """Write the CSV report of a run: one line per archive.
+
+    Inputs: the results; ``work`` the folder of the report; ``prefix`` (default "backup") the start of its name. Output: the path
+    ``<work>/<prefix>_<UTC time>.csv``."""
+    report = work / f"{prefix}_{dt.datetime.now(dt.timezone.utc):%Y%m%dT%H%M%SZ}.csv"
+    report.parent.mkdir(parents=True, exist_ok=True)
+    with open(report, "w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["archive", "hpss_path", "files", "links", "bytes", "status", "seconds", "message"])
+        # one line per archive
+        for r in results:
+            w.writerow([r.plan.tar_name, r.plan.hpss_path, len(r.plan.members), len(r.plan.links), r.plan.bytes, r.status, f"{r.seconds:.0f}", r.message])
+    return report
+
+
 def main(argv: list[str] | None = None) -> int:
     """Plan (and with --run write) the archives; returns the exit status (1 if an archive was refused or failed)."""
     args = build_parser().parse_args(argv)
@@ -190,13 +206,7 @@ def main(argv: list[str] | None = None) -> int:
             results.append(r)
             print(f"{r.status:10s} {r.plan.model + '/' + r.plan.tar_name:40s} {r.seconds:7.0f} s  {r.message}", flush=True)
     # The CSV report of the run
-    report = work / f"backup_{dt.datetime.now(dt.timezone.utc):%Y%m%dT%H%M%SZ}.csv"
-    report.parent.mkdir(parents=True, exist_ok=True)
-    with open(report, "w", newline="") as fh:
-        w = csv.writer(fh)
-        w.writerow(["archive", "hpss_path", "files", "links", "bytes", "status", "seconds", "message"])
-        for r in results:
-            w.writerow([r.plan.tar_name, r.plan.hpss_path, len(r.plan.members), len(r.plan.links), r.plan.bytes, r.status, f"{r.seconds:.0f}", r.message])
+    report = write_report(results, work)
     bad = [r for r in results if r.status in ("failed", "refused", "incomplete")]
     print(f"done in {time.time() - t0:.0f} s: " + ", ".join(f"{k} {sum(r.status == k for r in results)}" for k in
                                                               ("verified", "written", "exists", "skipped", "refused", "incomplete", "failed")) + f"; report {report}")

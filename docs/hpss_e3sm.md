@@ -26,6 +26,33 @@ The scripts are modeled on `airscape/MRMS_Processing/scripts/hpss_backup.py` / `
 `animations_2panel_tbpf` and `quicklooks_2panel_tbpf` are not backed up unless named with `--dirs`.
 The members are the paths relative to the model folder (`mcs_tbpf/2010/mcstracking/.../mcstrack_*.nc`), so extracting into a folder recreates the tree.
 
+**State on 2026-11-25: ne120 `mcs_tbpf_sens` has NO usable archive** (the other seven are verified). htar failed twice: on 18 Nov after sending all
+the data (`munmap_chunk(): invalid pointer`), on 25 Nov after 151 MB (`I/O error 14` on one source file that reads without error afterwards). HPSS holds
+`mcs_tbpf_sens.tar` (the 151 MB piece of the second try, no `.idx`) and `mcs_tbpf_sens.tar.incomplete_20261118` (655 GB, no `.idx`).
+
+## The 1 degree pixel files (`mcs_tbpf_hr2p0_mcstracking_1deg.tar`)
+
+The 1 degree files (`mcs_tbpf_hr2p0/<year>/mcstracking_1deg/<period>/mcstrack_*.nc`, made by `rainrate_hist/`) were written after `mcs_tbpf_hr2p0` had
+been archived, and htar cannot append, so each model has one more archive, **`mcs_tbpf_hr2p0_mcstracking_1deg.tar`**, with all years
+(ne120 26,281 files, 9.0 GB; ne30 105,131 files, 31.4 GB; below the 100 GB NERSC recommends per bundle, written all the same).
+`tracking_e3sm/hpss_e3sm_backup_1deg.py` writes it with the same checks as the other archives (`write_archive`: CRCs, read-back, CSV);
+`slurm_hpss_e3sm_backup_1deg.sbatch` is its job script.
+
+```bash
+python tracking_e3sm/hpss_e3sm_backup_1deg.py                                                    # the plan (nothing is written)
+for M in ne120 ne30; do sbatch --export=ALL,MODELS=$M tracking_e3sm/slurm_hpss_e3sm_backup_1deg.sbatch; done
+python tracking_e3sm/hpss_e3sm_restore.py --models ne120 --dirs mcs_tbpf_hr2p0_mcstracking_1deg --dest $SCRATCH/restore
+# one year only
+python tracking_e3sm/hpss_e3sm_restore.py --models ne120 --dirs mcs_tbpf_hr2p0_mcstracking_1deg --path mcs_tbpf_hr2p0/2010 --dest $SCRATCH/restore
+```
+
+The members of this archive lie below `mcs_tbpf_hr2p0/`, not below a folder with the archive's name, so the restore script judges it by the folders
+that hold the files (`<year>/mcstracking_1deg/<period>`): it extracts them also when other parts of `mcs_tbpf_hr2p0` are in `--dest` already.
+**Order matters the other way round:** if the 1 degree archive was restored first, a later restore of all of `mcs_tbpf_hr2p0` finds that folder in
+`--dest` and leaves it alone: restore both in one command, or `mcs_tbpf_hr2p0` first, or add `--overwrite`.
+
+The 1 degree files of the SCREAM runs and of IMERG are in zstash archives: `rainrate_hist/README.md`.
+
 ## The symbolic links (read this before restoring)
 
 htar limits a link name to 99 characters, and the trees hold tens of thousands of absolute links whose targets are 110 to 116 characters long

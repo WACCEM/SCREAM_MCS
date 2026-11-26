@@ -444,3 +444,84 @@ def test_dry_run_extracts_nothing_and_a_missing_archive_is_an_error(source, tape
         restore(source, "--models", "ne120", "--dirs", "nope", "--dest", str(dest))
     with pytest.raises(SystemExit, match="give --dest"):
         restore(source, "--models", "ne120", "--dirs", "olr_pcp")
+
+
+# ------------------------------------------------------------------------------------------------ the archive of the 1 degree pixel files
+ONE_DEG = "mcs_tbpf_hr2p0_mcstracking_1deg"
+
+
+def add_1deg_files(root):
+    """1 degree files of two years (made after the other files), with the 0.1 degree pixel files beside them that must stay out; returns the 1 degree paths."""
+    base = root / "ne120_remap_0.1deg" / "mcs_tbpf_hr2p0"
+    members = []
+    for y in (2009, 2010):
+        period = f"{y}0101.0000_{y + 1}0101.0000"
+        for k in range(3):
+            make_file(base / str(y) / "mcstracking" / period / f"mcstrack_{y}{k:02d}.nc", f"0.1 degree {y} {k}")
+            make_file(base / str(y) / "mcstracking_1deg" / period / f"mcstrack_{y}{k:02d}.nc", f"1 degree {y} {k}")
+            members.append(f"mcs_tbpf_hr2p0/{y}/mcstracking_1deg/{period}/mcstrack_{y}{k:02d}.nc")
+    return members
+
+
+def backup_1deg(root, *args):
+    return script("hpss_e3sm_backup_1deg").main(["--root", str(root), "--hpss-dir", HPSS_DIR, "--min-age-min", "0", "--models", "ne120", *args])
+
+
+def test_1deg_backup_takes_the_1deg_files_of_all_years_only(source, tape, capsys):
+    members = add_1deg_files(source)
+    # the plan writes nothing
+    assert backup_1deg(source) == 0
+    assert f"ne120_remap_0.1deg/{ONE_DEG}.tar" in capsys.readouterr().out and not tape.calls() and not (source / "_hpss_logs").exists()
+    # the real run: one archive, its members are the 1 degree files, written with CRCs and read back
+    assert backup_1deg(source, "--run") == 0
+    assert "verified" in capsys.readouterr().out
+    (call,) = tape.calls("c")
+    assert call["list"] == members and call["cwd"] == str(source / "ne120_remap_0.1deg") and "-Hcrc" in call["argv"]
+    assert len(tape.calls("K")) == 1 and tape.path(f"{HPSS_DIR}/ne120_remap_0.1deg/{ONE_DEG}.tar.idx").exists()
+    assert list((source / "_hpss_logs").glob("backup_1deg_ne120_*.csv"))
+    # a second run leaves it alone
+    assert backup_1deg(source, "--run") == 0 and "exists" in capsys.readouterr().out and len(tape.calls("c")) == 1
+
+
+def test_1deg_backup_without_1deg_files_is_an_error(source, tape):
+    with pytest.raises(SystemExit, match="mcstracking_1deg"):
+        backup_1deg(source)
+
+
+def test_1deg_restore_whole_into_a_folder_that_has_the_parent_tree(source, tape, tmp_path, capsys):
+    add_1deg_files(source)
+    assert backup_1deg(source, "--run") == 0
+    dest = tmp_path / "dest"
+    base = dest / "ne120_remap_0.1deg"
+    make_file(base / "mcs_tbpf_hr2p0" / "2009" / "stats" / "mine.txt", "already there")   # other files of the parent tree must not block the restore
+    capsys.readouterr()
+    assert restore(source, "--models", "ne120", "--dirs", ONE_DEG, "--dest", str(dest)) == 0, capsys.readouterr().out
+    assert "6 files in 2 path(s)" in capsys.readouterr().out
+    got = sorted(str(p.relative_to(base)) for p in base.rglob("*.nc"))
+    assert len(got) == 6 and all("/mcstracking_1deg/" in g for g in got)
+    assert (base / "mcs_tbpf_hr2p0/2010/mcstracking_1deg/20100101.0000_20110101.0000/mcstrack_201002.nc").read_text() == "1 degree 2010 2"
+    # again: both folders are there, nothing is extracted
+    n = len(tape.calls("x"))
+    assert restore(source, "--models", "ne120", "--dirs", ONE_DEG, "--dest", str(dest)) == 0 and len(tape.calls("x")) == n
+    # one folder removed: only that one is extracted again
+    for p in (base / "mcs_tbpf_hr2p0/2010/mcstracking_1deg").rglob("*.nc"):
+        p.unlink()
+    assert restore(source, "--models", "ne120", "--dirs", ONE_DEG, "--dest", str(dest)) == 0
+    assert tape.calls("x")[-1]["members"] == ["mcs_tbpf_hr2p0/2010/mcstracking_1deg/20100101.0000_20110101.0000/"]
+    assert len(list(base.rglob("*.nc"))) == 6
+
+
+def test_1deg_restore_a_sub_path_and_a_short_count_fails(source, tape, tmp_path, capsys, monkeypatch):
+    add_1deg_files(source)
+    assert backup_1deg(source, "--run") == 0
+    dest = tmp_path / "dest"
+    assert restore(source, "--models", "ne120", "--dirs", ONE_DEG, "--path", "mcs_tbpf_hr2p0/2010", "--dest", str(dest)) == 0
+    got = sorted(str(p.relative_to(dest)) for p in dest.rglob("*.nc"))
+    assert len(got) == 3 and all("/2010/mcstracking_1deg/" in g for g in got)
+    # a path that no archive member lies below selects nothing
+    capsys.readouterr()
+    assert restore(source, "--models", "ne120", "--dirs", ONE_DEG, "--path", "mcs_tbpf_hr2p0/2099", "--dest", str(tmp_path / "d3")) == 0
+    assert "nothing of the request is in it" in capsys.readouterr().out
+    monkeypatch.setenv("FAKE_HTAR_FAIL", "extract")                           # one file too few arrives
+    assert restore(source, "--models", "ne120", "--dirs", ONE_DEG, "--dest", str(tmp_path / "d2")) == 1
+    assert "too few files" in capsys.readouterr().out
