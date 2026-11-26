@@ -1,0 +1,16 @@
+# OBS (IMERG V7, MCSMIP): input pixel files, period, calendar and output place of the 1 degree files. Settings shared by all datasets are in common.yaml.
+name: OBS
+label: "OBS (IMERG V7, MCSMIP)"
+calendar: standard                 # standard (leap days) | noleap
+period: {start: 2007-01-01, end: 2017-12-31}       # first and last day, both included (file time stamps from start 00:00 up to the end of the last day)
+input:
+  glob: "/global/cfs/cdirs/wcm_shr/gsharing/MCS_Global/V3/MCSMIP/mcstracking_mcsmip/*/mcstrack_*.nc"
+output:
+  # The 1 degree file of a pixel file has the same name and period folder: the text 'from' of the path (it must occur exactly once) becomes 'to'
+  replace: ["/global/cfs/cdirs/wcm_shr/gsharing/MCS_Global/V3/MCSMIP/mcstracking_mcsmip", "/pscratch/sd/w/wcmca1/MCSMIP/mcstracking_1deg"]
+slurm:
+  account: m1867
+  qos: regular
+  time: "01:30:00"            # measured: about 2,300 files/min on one node (128 workers); about 2x margin
+  nodes: 1
+  est_files_per_min_node: 2300       # for the time estimate in plan.txt

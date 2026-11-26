@@ -1,0 +1,16 @@
+# 3-km TUNE (SCREAMv1 Cess2): input pixel files, period, calendar and output place of the 1 degree files. Settings shared by all datasets are in common.yaml.
+name: 3km_TUNE
+label: "3-km TUNE (SCREAMv1 Cess2)"
+calendar: noleap                 # standard (leap days) | noleap
+period: {start: 2019-08-03, end: 2021-03-05}       # first and last day, both included (file time stamps from start 00:00 up to the end of the last day)
+input:
+  glob: "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/mcstracking/*/mcstrack_*.nc"
+output:
+  # The 1 degree file of a pixel file has the same name and period folder: the text 'from' of the path (it must occur exactly once) becomes 'to'
+  replace: ["/mcstracking/", "/mcstracking_1deg/"]
+slurm:
+  account: m1867
+  qos: regular
+  time: "00:30:00"            # measured: about 2,300 files/min on one node (128 workers); about 2x margin
+  nodes: 1
+  est_files_per_min_node: 2300       # for the time estimate in plan.txt

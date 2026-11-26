@@ -1,0 +1,72 @@
+# Shared settings of the 1 degree coarsening and the rain-rate histograms (all datasets). A dataset file (OBS.yaml, 3km_CTL.yaml, ...) may hold a
+# `coarsen:` or `hist:` section whose keys replace the ones below.
+
+# ---- Folders -------------------------------------------------------------------------------------------------------------------------
+# Weights, SCRIP files and the coarsened land mask go to maps_dir; the histograms of dataset X to <work_root>/X; logs to <work_root>/logs.
+work_root: /pscratch/sd/f/feng045/mcs_rainhist
+maps_dir: /pscratch/sd/f/feng045/mcs_rainhist/maps
+# Temporary files of the coarsening (one chunk of hourly files at a time, about 0.7 GB per worker for 6 hours). null = <output root>/_tmp
+# (not /tmp: on compute nodes /tmp is a RAM disk).
+tmp_dir: null
+
+# ---- Programs --------------------------------------------------------------------------------------------------------------------------
+nco_bin: /global/common/software/e3sm/anaconda_envs/e3smu_1_13_0/pm-cpu/pixi_login/.pixi/envs/default/bin      # ncremap, ncks, ESMF_RegridWeightGen
+python: /global/common/software/m1867/python/pyflex26.3/bin/python                                               # netCDF4, numpy, PyYAML
+
+# ---- Grids -----------------------------------------------------------------------------------------------------------------------------
+# Edges of the outermost cells and the cell sizes (degrees). The pixel files of all datasets are on the 0.1 degree IMERG grid (3600 x 1200,
+# 60S-60N); SCREAM ne1024 files also hold 60-65 degrees, which are cut off. The target cells are 10 x 10 blocks of source cells.
+source_grid: {name: imerg0p1, lat_min: -60.0, lat_max: 60.0, lon_min: -180.0, lon_max: 180.0, dlat: 0.1, dlon: 0.1}
+target_grid: {name: g1deg,    lat_min: -60.0, lat_max: 60.0, lon_min: -180.0, lon_max: 180.0, dlat: 1.0, dlon: 1.0}
+
+# Percent water of the 0.1 degree cells (100 = ocean), on the source grid. It is coarsened with the conservative weights.
+landmask:
+  file: /global/cfs/cdirs/m1867/zfeng/gpm/map_data/IMERG_landmask_180W-180E_60S-60N.nc
+  variable: landseamask
+
+# ---- Coarsening (coarsen_1deg.py) --------------------------------------------------------------------------------------------------
+coarsen:
+  # Conservative weights: ncremap's own area-average algorithm (ncoaave). On a lat-lon grid with 10 x 10 blocks it gives the exact area fractions
+  # (100 weights per cell, sums 1). ESMF (esmfaave) and TempestRemap (traave) treat the cell edges as great circles, which leaves sliver weights
+  # to the neighbouring blocks (424,800 of 4.7 M weights, row sums down to 0.9994): do not use them here.
+  conserve_alg: ncoaave
+  # ESMF options of the nearest-neighbour weights (ncremap -W). Both grids cover only 60S-60N.
+  weight_options: "--no_log --src_regional --dst_regional --ignore_unmapped --netcdf4"
+  # A 1 degree cell is valid when at least this share of its 100 source cells (by area) is valid; the mean is taken over the valid ones.
+  rnr_thr: 0.5
+  deflate: 4                 # zlib level of the coarse files (shuffle is on)
+  chunk_hours: 6             # hourly files per task: one temporary file and two ncremap calls for this many files
+  # Variables of the pixel files
+  tb_var: tb
+  precip_var: precipitation
+  mcs_var: cloudtracknumber  # MCS cloud shield = track number > 0 (the definition of the PyFLEXTRKR rain maps)
+  # Conservative means (the two MCS fields are derived: mcs_cloud_fraction and mcs_precipitation) and nearest-neighbour fields (integers)
+  conservative_vars: [tb, precipitation]
+  nn_vars: [cloudtracknumber, pcptracknumber, cloudnumber]
+
+# ---- Histograms (calc_rainrate_hist.py) -----------------------------------------------------------------------------------------------
+hist:
+  # Rain-rate bins in mm/h, stored fine; the analysis sums neighbouring bins (rainhist.analysis). Zero rain, rain below the first edge and rain
+  # above the last edge are counted separately, so every sample is accounted for.
+  bin_sets:
+    log100: {kind: log, per_decade: 100, min_exp: -3, max_exp: 3}    # 600 bins, 0.001 .. 1000 mm/h, constant width in log10(R)
+    lin0p1: {kind: linear, step: 0.1, min: 0.0, max: 300.0}          # 3000 bins of 0.1 mm/h (rain > 0 only)
+
+  # Regions: lon/lat corner boxes (degrees), like REGIONS of scripts/combine_filter_mcs_trackstats.py (cells are selected by their centre).
+  # tropics = 20S-20N is the box of the tropical MCS subsets; the commented boxes are the other ones in use.
+  regions:
+    tropics: {lonmin: -180.0, lonmax: 180.0, latmin: -20.0, latmax: 20.0}
+    # tropics30: {lonmin: -180.0, lonmax: 180.0, latmin: -30.0, latmax: 30.0}      # 30S-30N (composites notebook, Hillman, Gettelman)
+    # midlat_n:  {lonmin: -180.0, lonmax: 180.0, latmin: 30.0, latmax: 60.0}
+    # midlat_s:  {lonmin: -180.0, lonmax: 180.0, latmin: -60.0, latmax: -30.0}
+
+  # Surface type from the percent water of the 1 degree cell: ocean >= ocean_min_water, land <= land_max_water, the rest is coast (the
+  # thresholds of the DYAMOND rain-rate PDFs). Land and ocean are always separate; `all` holds every cell.
+  ocean_min_water: 99.0
+  land_max_water: 20.0
+
+  # MCS categories (see README): mcs_nn = nearest-neighbour track number > 0; mcs_frac = share of the cell under MCS cloud shields >= this;
+  # mcs_rain = the rain of the MCS pixels only (mcs_precipitation).
+  mcs_frac_min: 0.5
+  # A month with fewer hours than this share of the calendar hours is flagged (and kept)
+  min_hours_fraction: 0.95
