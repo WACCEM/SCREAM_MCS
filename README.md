@@ -497,55 +497,41 @@ record.
 
 #### `Notebooks/plot_global_mcs_climo_rainmap_scream_e3sm_obs.ipynb`
 
-Global maps of the **MCS cloud frequency, MCS precipitation and MCS precipitation fraction** of
-the observation, the SCREAM sets (3-km CTL = ne1024, 3-km TUNE = Cess2, 13-km CTL and TUNE) and
-E3SM (25-km = ne120, 100-km = ne30), one variable per figure: the observation, the
-model − OBS bias of every simulation, and the cos(latitude)-weighted zonal mean of all sources.
+Global maps of **total precipitation, MCS cloud frequency, MCS precipitation and MCS precipitation fraction** of
+two observations (**IMERGv7** and **GSMaPv8**, both 2010-2020), the SCREAM sets (3-km CTL = ne1024, 3-km TUNE = Cess2, 13-km CTL and TUNE) and
+E3SM (25-km = ne120, 100-km = ne30), one variable per figure: the two observations, the model − IMERGv7 bias of every
+simulation, and the cos(latitude)-weighted zonal mean of all sources.
 
-- **Reads:** the monthly climatology files of Step 2b for every source, the MergedIR
-  valid-data mask and the ERA5 topography. **E3SM since 2026-11-18: the 2.0 mm/h production**
-  (`mcs_tbpf_hr2p0`, Step 2e) with `heavy_rainrate_thresh` 2.0 instead of the 10 mm/h of `mcs_tbpf`: area-mean
-  MCS precipitation fraction (60S-60N, cells valid in OBS) 25-km 29.9 % (10 mm/h: 18.3 %), 100-km 25.5 %
-  (10 mm/h: 3.7 %), OBS 50.5 %; cloud frequency 5.2 % / 4.3 % (OBS 3.7 %); MCS precipitation 0.94 / 0.81 mm/day
-  (OBS 1.54).
-- **Functions:** `plot_maps_cbar_per_row_or_col` (one colorbar per row, or per column; the
-  7-source overviews show frequency, precipitation, fraction) and `plot_obs_and_bias_maps`
-  (observation colorbar and bias colorbar; (a) OBS, (b) zonal mean, then 3-km CTL / TUNE,
-  13-km CTL / TUNE, 25 / 100-km, titles such as `3-km (CTL − OBS)`; gray cells without observation
-  in every panel). **Figure size:** the maps fill their cells (`aspect='auto'`, the default), so
-  the figure height is solved from the measured width of a map cell and the true aspect of the
-  projection (0.373 for Robinson, 60S-60N): the maps are not stretched and there are no gaps
-  (measured on the figures). `figsize=(x, y)` overrides the solved size; `aspect='equal'` lets
-  cartopy keep the true shape inside any cell instead. The zonal axes has its top at the top of
-  the OBS map and its left edge close to it. Bias levels follow the SCREAM biases; the 100-km
-  E3SM bias saturates them.
-- **OBS band:** the gray band of the OBS zonal mean is, with `obs_iqr_method = 'cell_iqr'` (the
-  default), the zonal mean of the cell-wise interquartile range across the years 2007-2017 (the
-  local interannual spread, about 25 % of the line); `'zonal_iqr'` is the IQR of the annual zonal mean
-  itself (2-10 % of the line, hidden by the OBS line) (`obs_zonal_band`). **The band is averaged like the
-  line of the same variable** (since 2026-11-18): area-weighted for the cloud frequency and the precipitation,
-  precipitation-weighted for the fraction, which is a ratio of sums (the line is dominated by the rainy
-  cells). Before, the fraction percentiles were also area-weighted, which put the band about 6 % below the
-  line (the line was above the band in 35 of 60 latitude bins; now it is inside the band in 60 of 60). It needs the monthly OBS rain maps of
-  the **same dataset as the OBS climatology (TC included)**, copied from
-  `/global/cfs/cdirs/wcm_shr/gsharing/MCS_Global/V3/MCSMIP/stats_mcsmip/monthly/` to
-  `obs_monthly_dir`; they reproduce the climatology file exactly. The Zenodo monthly maps and
-  `monthly_extc` are the TC-excluded set (MCS precipitation about 9 % lower): do not mix them.
-- **Inputs from CFS (2026-11-19):** all sources are read from CFS: the E3SM climatologies from `/global/cfs/cdirs/m1867/zfeng/E3SM_polun/<model>_remap_0.1deg/mcs_tbpf_hr2p0/monthly`,
-  the Cess2 climatology from `SCREAM-decadal/cess2/monthly`, ne1024 / ne256 / OBS as before, and the 132 monthly OBS maps of the band from the original files of the V3 dataset
-  (`/global/cfs/cdirs/wcm_shr/gsharing/MCS_Global/V3/MCSMIP/stats_mcsmip/monthly`). Every one of these files was compared byte for byte with the pscratch copy the notebooks used before, the
-  three notebooks were re-run on the CFS inputs and **all 25 output files (figures, CSV, HTML) are byte-identical** to the pscratch-based run, the OBS band cache identical in all arrays.
-  Only the figures, tables and the band cache are written to pscratch.
-- **Zonal-mean panel (layout of 2026-11-23, the same as in `plot_global_env_climo_scream_e3sm_obs.ipynb`):** the legend is at the top of the zonal axes with its upper right corner at the
-  right edge of the bias colorbar (with its tick labels and label), so that it does not reach beyond the colorbar. The OBS line and its interannual band are **one** legend entry
-  (`OBS (2007-2017)`, the gray shading under the black line). The columns are set per variable in `zonal_legend_ncol_by_var` (2 for the cloud frequency and the precipitation, 3 for the
-  fraction), and `zonal_ymax_by_var` gives the upper y limit to start from (100 % for the fraction). After the legend is placed the y axis is raised until no line or band touches it
-  (`extend_ylim_for_legend`), so the fraction panel ends slightly above 100 % (about 110 %): the three-row legend would otherwise cover the peaks of the 13-km runs near 10 degrees N.
-  Tests: `tests/test_rainmap_notebook.py`. `zonal_legend_outside = False` and `zonal_headroom = 0.9` give the old legend inside the axes.
-- **Configuration:** one cell with all paths, labels, colors, levels, seasons and options
-  (`font_scale`, `figsize`, `aspect`, `zonal_slot`, `show_obs_iqr`, `obs_iqr_method`). The notebooks of this evaluation
-  use the `STIXGeneral` font (set in the imports cell). Kernel `pyflex26_3`. Figures go to
-  `figdir` (pscratch by default).
+- **Reads (all from CFS):** the monthly climatology files of Step 2b for every source (the two observations:
+  [mcs_resolution/README.md](mcs_resolution/README.md), section 8), the MergedIR valid-data mask and the ERA5 topography. **E3SM since
+  2026-11-18: the 2.0 mm/h production** (`mcs_tbpf_hr2p0`, Step 2e) with `heavy_rainrate_thresh` 2.0 instead of the 10 mm/h of `mcs_tbpf`.
+  Area means (60S-60N, cells valid in IMERGv7): MCS precipitation fraction 25-km 29.9 % (10 mm/h: 18.3 %), 100-km 25.5 % (10 mm/h: 3.7 %),
+  IMERGv7 51.4 %, GSMaPv8 60.2 %; cloud frequency 5.2 % / 4.3 % (IMERGv7 3.7 %, GSMaPv8 3.3 %); MCS precipitation 0.94 / 0.81 mm/day
+  (IMERGv7 1.57, GSMaPv8 1.46); total precipitation IMERGv7 3.06, GSMaPv8 2.42 mm/day.
+- **Functions:** `plot_maps_cbar_per_row_or_col` (one colorbar per row, or per column; the overviews of the simulations and IMERGv7 show
+  frequency, precipitation and fraction; `make_overview = False` skips them) and `plot_obs_and_bias_maps`: (a) IMERGv7, (b) GSMaPv8 with the
+  same colors, (c)-(h) the biases (3-km CTL / TUNE, 13-km CTL / TUNE, 25 / 100-km; titles such as `3-km (CTL − IMERGv7)`), (i) the zonal mean
+  in a row of its own. Both colorbars are on the right; gray cells have no observation. These figures come before the overviews. **Figure
+  size:** the maps fill their cells (`aspect='auto'`, the default), so the figure height is solved from the measured width of a map cell and
+  the true aspect of the projection (0.373 for Robinson, 60S-60N); `figsize=(x, y)` overrides it. The font size of the zonal-mean panel is
+  set on its own (`zonal_fontsize`, 19 pt: title and axis labels; tick labels 0.9 x, legend 0.8 x; `None` follows the maps). Bias levels follow
+  the SCREAM biases; the 100-km E3SM bias saturates them.
+- **Bands of the observations:** the gray bands of the two observation lines (darker: IMERGv7, lighter: GSMaPv8) are, with
+  `obs_iqr_method = 'cell_iqr'` (the default), the zonal mean of the cell-wise interquartile range across the years 2010-2020 (the local
+  interannual spread); `'zonal_iqr'` is the IQR of the annual zonal mean itself, which the line hides (`obs_zonal_band`). **A band is averaged
+  like the line of the same variable** (since 2026-11-18): area-weighted for the cloud frequency and the precipitation, precipitation-weighted
+  for the fraction, which is a ratio of sums. It needs the monthly rain maps of **the dataset of the climatology (TC included)**: IMERGv7 from
+  `/global/cfs/cdirs/wcm_shr/gsharing/MCS_Global/V3/MCSMIP/stats_mcsmip/monthly/`, GSMaPv8 from
+  `SCREAM-decadal/mcs_global_gsmapv8/MCSMIP/monthly/`. The Zenodo monthly maps and `monthly_extc` are the TC-excluded set (MCS precipitation
+  about 9 % lower): do not mix them. The per-year zonal means are cached on CFS (`obs_iqr_cache`, `obs2_iqr_cache`).
+- **Zonal-mean legend:** at the top of the zonal axes with its upper right corner at the right edge of the bias colorbar; each observation line
+  and its band are **one** entry. One column per variable (`zonal_legend_ncol_by_var`), and `zonal_ymax_by_var` gives the upper y limit to start
+  from (80 % for the fraction); the y axis is raised until no line or band touches the legend (`extend_ylim_for_legend`). Tests:
+  `tests/test_rainmap_notebook.py`. `zonal_legend_outside = False` and `zonal_headroom = 0.9` give the old legend inside the axes.
+- **Configuration:** one cell with all paths, labels, colors, levels, seasons and options (`font_scale`, `zonal_fontsize`, `figsize`, `aspect`,
+  `zonal_slot`, `show_obs_iqr`, `obs_iqr_method`). The notebooks of this evaluation use the `STIXGeneral` font (set in the imports cell).
+  Kernel `pyflex26_3`. Figures go to `figdir` (`SCREAM-decadal/figures_resolution/mcs/` on CFS; the figures made with IMERGv7 2007-2017
+  before 2026-11-28 are in `figures_resolution/archive_obs2007_2017/`).
 
 #### `Notebooks/plot_mcs_heavyrain_sensitivity_e3sm.ipynb`
 
@@ -560,16 +546,18 @@ The zonal panel has the earlier legend layout of the maps notebook (one column, 
 
 #### `Notebooks/plot_tropical_mcs_trackstats_all_sources.ipynb`
 
-Loads the combined Parquet files of Step 2c for the observation, SCREAM and E3SM (one
+Loads the combined Parquet files of Step 2c for the two observations (IMERGv7 and GSMaPv8, 2010-2020), SCREAM and E3SM (one
 Configuration section with label, folder, years and color of every source, and every setting of the
 analyses), checks that they have the same columns and data types, summarizes tracks and durations,
-and then runs the analyses of `plot_tropical_mcs_trackstats_land_ocean.ipynb` for all 7 sources
-(about 4 minutes on a compute node):
+and then runs the analyses of `plot_tropical_mcs_trackstats_land_ocean.ipynb` for all 8 sources
+(about 16 minutes on a compute node). IMERGv7 is the reference; it is black and GSMaPv8 dimgray (boxes `#696969` and `#b3b3b3`):
 
 - land / ocean classification (lifetime min / max `pf_landfrac`) and one row per track of lifetime
   statistics;
 - **box-whisker plots** of the lifetime statistics (land / ocean on x, one box per source);
-- the **table of mean % differences vs the observation with Mann-Whitney U significance tests**
+- **joint KDEs of pairs of lifetime statistics**, observations against simulations, in square panels (`cell_aspect`), with a fourth column
+  that compares GSMaPv8 with IMERGv7 (`tests/test_trackstats_notebook.py`);
+- the **table of mean % differences vs IMERGv7 with Mann-Whitney U significance tests** (GSMaPv8 is one of the compared columns)
   (HTML, `✘` = not significant, `L:` land, `O:` ocean);
 - **composite life cycles** of tracks with a natural start and end, by duration bin: by lifetime
   (land and ocean), and land versus ocean with all sources overlaid (two duration bins, and one bin

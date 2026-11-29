@@ -58,7 +58,7 @@ def zonal_lines(with_band=True):
     return lines
 
 
-def make_figure(nb, ncol_legend, zonal_ymax=None, lines=None):
+def make_figure(nb, ncol_legend, zonal_ymax=None, lines=None, zonal_fontsize=None):
     """plot_obs_and_bias_maps on synthetic fields: the observation, two biases and the zonal-mean panel right of the observation.
 
     Returns:
@@ -68,7 +68,8 @@ def make_figure(nb, ncol_legend, zonal_ymax=None, lines=None):
     obs = xr.DataArray(np.tile(30.0 + 20.0 * np.cos(np.deg2rad(LAT))[:, None], (1, LON.size)), dims=("lat", "lon"), coords={"lat": LAT, "lon": LON})
     fig = nb["plot_obs_and_bias_maps"](obs, [obs * 0.0 + 1.0, obs * 0.0 - 2.0], ["(a) OBS", "(c) A", "(d) B"], [0, 10, 20, 30, 40, 50], [-4, -2, 0, 2, 4],
                                        nb["get_cmap"]("YlGnBu"), nb["get_cmap"]("BrBG"), "value", "Model - OBS (unit)", zonal_lines=lines, zonal_title="(b) Zonal mean",
-                                       zonal_ylabel="unit", ncol=2, zonal_slot=1, figwidth=10, zonal_legend_ncol=ncol_legend, zonal_ymax=zonal_ymax)
+                                       zonal_ylabel="unit", ncol=2, zonal_slot=1, figwidth=10, zonal_legend_ncol=ncol_legend, zonal_ymax=zonal_ymax,
+                                       zonal_fontsize=zonal_fontsize)
     ax_z = [ax for ax in fig.axes if ax.get_title(loc="left") == "(b) Zonal mean"][0]
     cax = [ax for ax in fig.axes if ax.get_ylabel() == "Model - OBS (unit)"][0]
     return fig, ax_z, cax, lines
@@ -165,12 +166,31 @@ def test_zonal_ymax_is_the_starting_limit(nb):
 
 
 def test_configuration_of_the_zonal_panels(nb):
-    """2 columns for the cloud frequency and the precipitation, 3 for the fraction, which starts at a y maximum of 100; every variable to plot has a legend setting, and the
-    figure cell passes both settings to plot_obs_and_bias_maps and no longer gives the OBS band an entry of its own."""
-    assert nb["zonal_legend_ncol_by_var"] == {"cloudfreq": 2, "mcspcp": 2, "pcpfrac": 3}
-    assert nb["zonal_ymax_by_var"] == {"pcpfrac": 100.0}
-    assert set(nb["VARIABLES_TO_PLOT"]) <= set(nb["zonal_legend_ncol_by_var"])
-    assert nb["show_period_in_legend"] is True and nb["SOURCES"]["obs"]["label"] == "OBS" and nb["SOURCES"]["obs"]["period"] == "2007-2017"
+    """One-column legends, the fraction starts at a y maximum of 80, every variable of the bias figures has a legend setting; the two observations are IMERGv7
+    and GSMaPv8 (2010-2020); the figure cell passes the zonal settings to plot_obs_and_bias_maps and gives the observation bands no entry of their own."""
+    assert nb["zonal_legend_ncol_by_var"] == {"totpcp": 1, "cloudfreq": 1, "mcspcp": 1, "pcpfrac": 1}
+    assert nb["zonal_ymax_by_var"] == {"pcpfrac": 80.0}
+    assert set(nb["BIAS_VARIABLES"]) <= set(nb["zonal_legend_ncol_by_var"]) and set(nb["VARIABLES_TO_PLOT"]) <= set(nb["BIAS_VARIABLES"])
+    assert nb["show_period_in_legend"] is False
+    assert [(nb["SOURCES"][k]["label"], nb["SOURCES"][k]["period"]) for k in ("obs", "gsmap")] == [("IMERGv7", "2010-2020"), ("GSMaPv8", "2010-2020")]
+    assert nb["zonal_fontsize"] == 19
     cells = json.loads(NOTEBOOK.read_text())["cells"]
     figure_cell = "".join([c["source"] for c in cells if c["cell_type"] == "code" and "letters = " in "".join(c["source"])][0])
     assert "zonal_legend_ncol_by_var.get(vkey" in figure_cell and "zonal_ymax=zonal_ymax_by_var.get(vkey)" in figure_cell and "band_label" not in figure_cell
+    assert "zonal_fontsize=zonal_fontsize" in figure_cell
+
+
+@pytest.mark.parametrize("zonal_fontsize, expected", [(None, (12.0, 9.6, 8.0)), (19, (19.0, 17.1, 15.2))])
+def test_zonal_fontsize_sets_the_sizes_of_the_zonal_panel_only(nb, zonal_fontsize, expected):
+    """With zonal_fontsize the title and axis labels of the zonal panel have that size, the tick labels 0.9 x and the legend 0.8 x; without it they follow the font size
+    of the maps (12: labels 12, ticks 0.8 x, legend at least 8). The map titles keep the font size of the maps either way."""
+    import matplotlib.pyplot as plt
+    fig, ax_z, cax, _ = make_figure(nb, 1, zonal_fontsize=zonal_fontsize)
+    labels, ticks, legend = expected
+    sizes = [ax_z._left_title.get_fontsize(), ax_z.xaxis.label.get_fontsize(), ax_z.yaxis.label.get_fontsize()]
+    assert np.allclose(sizes, labels)
+    assert np.allclose([t.get_fontsize() for t in ax_z.get_xticklabels() + ax_z.get_yticklabels()], ticks)
+    assert np.allclose([t.get_fontsize() for t in ax_z.get_legend().get_texts()], legend)
+    maps = [ax for ax in fig.axes if ax is not ax_z and ax.get_title(loc="left").startswith("(")]
+    assert len(maps) == 3 and np.allclose([ax._left_title.get_fontsize() for ax in maps], 12.0)
+    plt.close(fig)

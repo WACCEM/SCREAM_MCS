@@ -1,8 +1,9 @@
 """Tests that the evaluation notebooks take their source colors from one color dictionary and that the dictionaries agree.
 
 Every notebook with the SCREAM / E3SM / OBS sources has a dictionary ``COLORS`` in its configuration cell, its ``SOURCES`` take their colors from it, and the colors of
-the same source are the same in all notebooks (so a figure of one notebook can be read next to a figure of another). OBS is black in the line plots; in the box-whisker
-plots of the track-statistics notebook it is dimgray (``BOX_COLORS``).
+the same source are the same in all notebooks (so a figure of one notebook can be read next to a figure of another). The two observations are grays: the reference
+(IMERGv7, key ``obs``) black and GSMaPv8 (``gsmap``) dimgray in the line plots; in the box-whisker plots of the track-statistics notebook they are ``#696969`` and
+``#b3b3b3`` (``BOX_COLORS``).
 
 Run from the scream folder:  python -m pytest tests/test_notebook_colors.py
 """
@@ -16,13 +17,13 @@ import pytest
 NOTEBOOKS = Path(__file__).resolve().parents[1] / "Notebooks"
 # notebook -> {key of its COLORS: the standard name of the source}
 STANDARD = {
-    "plot_tropical_mcs_trackstats_all_sources": {"obs": "obs", "scream3_ctl": "3km_ctl", "scream3_tune": "3km_tune", "scream13_ctl": "13km_ctl", "scream13_tune": "13km_tune",
+    "plot_tropical_mcs_trackstats_all_sources": {"obs": "obs", "gsmap": "gsmap", "scream3_ctl": "3km_ctl", "scream3_tune": "3km_tune", "scream13_ctl": "13km_ctl", "scream13_tune": "13km_tune",
                                                  "e3sm25": "25km", "e3sm100": "100km"},
-    "plot_global_mcs_climo_rainmap_scream_e3sm_obs": {"obs": "obs", "scream3_ctl": "3km_ctl", "scream3_tune": "3km_tune", "scream13_ctl": "13km_ctl", "scream13_tune": "13km_tune",
+    "plot_global_mcs_climo_rainmap_scream_e3sm_obs": {"obs": "obs", "gsmap": "gsmap", "scream3_ctl": "3km_ctl", "scream3_tune": "3km_tune", "scream13_ctl": "13km_ctl", "scream13_tune": "13km_tune",
                                                       "e3sm25": "25km", "e3sm100": "100km"},
     "plot_global_env_climo_scream_e3sm_obs": {"obs": "obs", "scream3_ctl": "3km_ctl", "scream3_tune": "3km_tune", "scream13_ctl": "13km_ctl", "scream13_tune": "13km_tune",
                                               "e3sm25": "25km", "e3sm100": "100km"},
-    "analyze_mcs_env_composites_land_ocean": {"obs": "obs", "3km_CTL": "3km_ctl", "3km_TUNE": "3km_tune", "13km_CTL": "13km_ctl", "13km_TUNE": "13km_tune", "25km": "25km", "100km": "100km"},
+    "analyze_mcs_env_composites_land_ocean": {"obs": "obs", "gsmap": "gsmap", "3km_CTL": "3km_ctl", "3km_TUNE": "3km_tune", "13km_CTL": "13km_ctl", "13km_TUNE": "13km_tune", "25km": "25km", "100km": "100km"},
     "plot_mcs_heavyrain_sensitivity_e3sm": {"obs": "obs", "ne120": "25km", "ne30": "100km"},
 }
 
@@ -54,23 +55,25 @@ def test_every_notebook_has_a_dictionary_of_valid_colors_for_its_sources(configs
 
 
 def test_the_same_source_has_the_same_color_in_every_notebook(configs):
-    """Compared by the standard name of the source: OBS black, and every simulation the same color in all notebooks."""
+    """Compared by the standard name of the source: the reference observation black, GSMaPv8 dimgray, and every simulation the same color in all notebooks."""
     by_standard = {}
     for name, ns in configs.items():
         for key, standard in STANDARD[name].items():
             by_standard.setdefault(standard, {})[name] = ns["COLORS"][key]
     for standard, per_notebook in by_standard.items():
         assert len(set(per_notebook.values())) == 1, (standard, per_notebook)
-    assert set(by_standard["obs"].values()) == {"black"}
+    assert set(by_standard["obs"].values()) == {"black"} and set(by_standard["gsmap"].values()) == {"dimgray"}
     # The colors of a pair of simulations are different, the pairs are different from each other
     palette = {s: next(iter(v.values())) for s, v in by_standard.items()}
     assert len(set(palette.values())) == len(palette)
 
 
-def test_obs_is_dimgray_only_in_the_boxes_of_the_track_statistics_notebook(configs):
-    """BOX_COLORS differs from COLORS only for OBS (dimgray), the label-keyed color dictionaries of the notebook follow."""
+def test_only_the_observations_have_other_grays_in_the_boxes_of_the_track_statistics_notebook(configs):
+    """BOX_COLORS differs from COLORS only for the two observations (lighter grays, so that the median line shows); the label-keyed color dictionaries follow."""
     ns = configs["plot_tropical_mcs_trackstats_all_sources"]
-    assert ns["COLORS"]["obs"] == "black" and ns["BOX_COLORS"]["obs"] == "dimgray"
-    assert {k for k in ns["COLORS"] if ns["COLORS"][k] != ns["BOX_COLORS"][k]} == {"obs"}
-    assert ns["SOURCE_COLORS"]["OBS"] == "black" and ns["SOURCE_COLORS_BOX"]["OBS"] == "dimgray"
-    assert all(ns["SOURCE_COLORS"][label] == ns["SOURCE_COLORS_BOX"][label] for label in ns["SOURCE_ORDER"] if label != "OBS")
+    assert (ns["COLORS"]["obs"], ns["COLORS"]["gsmap"]) == ("black", "dimgray")
+    assert (ns["BOX_COLORS"]["obs"], ns["BOX_COLORS"]["gsmap"]) == ("#696969", "#b3b3b3")
+    assert {k for k in ns["COLORS"] if ns["COLORS"][k] != ns["BOX_COLORS"][k]} == {"obs", "gsmap"}
+    assert (ns["SOURCE_COLORS"]["IMERGv7"], ns["SOURCE_COLORS"]["GSMaPv8"]) == ("black", "dimgray")
+    assert (ns["SOURCE_COLORS_BOX"]["IMERGv7"], ns["SOURCE_COLORS_BOX"]["GSMaPv8"]) == ("#696969", "#b3b3b3")
+    assert all(ns["SOURCE_COLORS"][label] == ns["SOURCE_COLORS_BOX"][label] for label in ns["SOURCE_ORDER"] if label not in ("IMERGv7", "GSMaPv8"))

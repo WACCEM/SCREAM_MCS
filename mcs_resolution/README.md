@@ -1,11 +1,11 @@
-# MCS resolution-sensitivity study: SCREAM 3 km and 13 km, E3SM 25 km and 100 km, and IMERG observations
+# MCS resolution-sensitivity study: SCREAM 3 km and 13 km, E3SM 25 km and 100 km, and the IMERGv7 and GSMaPv8 observations
 
 This folder holds the **setup of the MCS tracking** of all data sets of the study ([tracking/](tracking)) and the **Sahel MCS animations**
-([animation/](animation)). This page also lists where everything else of the study is. State of the files described here: 2026-11-25.
+([animation/](animation)). This page also lists where everything else of the study is. State of the files described here: 2026-11-28.
 
 Contents: [Data sets](#1-data-sets) · [Which files made and describe each data set](#2-config-code-and-statistics-of-each-data-set) ·
 [Differences between the data sets](#3-differences-between-the-data-sets) · [Inventory of scripts and folders](#4-inventory-of-scripts-and-folders) ·
-[Running the tracking again](#5-running-the-tracking-again) · [Sahel animations](#6-sahel-mcs-animations) · [Data at risk and open items](#7-data-at-risk-and-open-items)
+[Running the tracking again](#5-running-the-tracking-again) · [Sahel animations](#6-sahel-mcs-animations) · [Data at risk and open items](#7-data-at-risk-and-open-items) · [Observations on CFS and HPSS](#8-observations-2010-2020-data-on-cfs-and-hpss)
 
 ## 1. Data sets
 
@@ -13,7 +13,8 @@ The key is the one used in `Notebooks/plot_tropical_mcs_trackstats_all_sources.i
 
 | key | label | model / data | tracked period | years in the analysis files |
 |---|---|---|---|---|
-| `obs` | OBS | GPM MergedIR Tb + IMERG V07B (global MCS V3, MCSMIP) | 1998-2025 (yearly) | 2007-2017 |
+| `obs` | IMERGv7 | GPM MergedIR Tb + IMERG V07B (global MCS V3, MCSMIP) | 1998-2025 (yearly) | 2010-2020 (2007-2017 until 2026-11-28) |
+| `gsmap` | GSMaPv8 | the same MergedIR Tb + GSMaP V8 `hourlyPrecipRate` (MCSMIP, tracked for this study) | 2010-2020 (yearly) | 2010-2020 |
 | `scream3_ctl` | 3-km CTL | SCREAM decadal ne1024 | 1995-2005 (yearly) | 1995-2005 |
 | `scream3_tune` | 3-km TUNE | SCREAMv1 Cess2 | 2019-08-03 to 2021-03-05 (one run) | 2019-2021 |
 | `scream13_ctl` | 13-km CTL | SCREAM decadal ne256, run `01` | 1995-2005 (yearly) | 1995-2005 |
@@ -30,6 +31,7 @@ All data sets are tracked on a 0.1 x 0.1 degree lat-lon grid with hourly Tb and 
 | key | input data | tracking config (the record of the run) | PyFLEXTRKR code that ran |
 |---|---|---|---|
 | `obs` | `/pscratch/sd/w/wcmca1/GPM/IR_IMERG_Combined_V07B/<year>/` | `/global/cfs/cdirs/wcm_shr/gsharing/MCS_Global/V3/MCSMIP/config_mcs_tbpf_imergv7_mcsmip.yml` (published with the data; saved with the 2024 dates) | old workflow; the commit is not recorded in this repository |
+| `gsmap` | `/pscratch/sd/w/wcmca1/GSMaP/IR_GSMaP_Combined_V8/<year>/` ([../regrid/gsmap](../regrid/gsmap/README.md); HPSS: section 8) | `tracking/gsmap/as_run/campaign_<year>/` (template: `tracking/gsmap/config_mcs_tbpf_gsmapv8_mcsmip_template.yml`; the science settings of V3) | `run_mcs_tbpf_unified.py` of the pinned worktree `tbpf_code_a73fd65` ([tracking/gsmap](tracking/gsmap/README.md)) |
 | `scream3_ctl` | `/global/cfs/cdirs/e3smdata/simulations/scream-decadal/MCS/input4tracking/ne1024/` | `tracking/obs_scream_decadal/as_run/config_mcs_tbpf_SCREAM_decadal_<year>.yml` | `runscripts/run_mcs_tbpf_mcsmip.py` of the working copy of PyFLEXTRKR-dev (no pinned commit); logs of 2026-06-07 and 06-08 |
 | `scream3_tune` | `/pscratch/sd/w/wcmca1/SCREAMv1-cess2/healpix/SCREAMv1_1H_zoom9_20190801_20210306.zarr` (HEALPix catalog `scream_cess2` of `hackathon/catalog/NERSC/main.yaml`, zoom 9, 1H). **A complete copy of the store is on CFS:** `/global/cfs/cdirs/wcm_shr/SCREAMv1-cess2/SCREAMv1_1H_zoom9_20190801_20210306.zarr` (section 7) | pixel files: `tracking/scream_cess2/config_mcs_tbpf_SCREAMv1-Cess2.yml`; statistics: `..._rows.yml` | pixel files: `run_mcs_tbpf_mcsmip.py` (environment `pyflex-dev`); statistics re-run of 2026-11-16: `run_mcs_tbpf_unified.py` of the pinned worktree `tbpf_code_a4b8ad8` |
 | `scream13_ctl` | `.../input4tracking/ne256/01/` | `.../as_run/config_mcs_tbpf_SCREAM_ne256_ctl_<year>.yml` | as `scream3_ctl`; logs of 2026-06-09 to 06-11 |
@@ -56,7 +58,8 @@ animation tools (`animation/sahel_common.py`) for one week each.
 
 | key | pixel-level files | yearly final statistics | combined Parquet of the notebooks (tropics and global) |
 |---|---|---|---|
-| `obs` | `.../MCS_Global/V3/MCSMIP/mcstracking_mcsmip/<dates>/` (CFS) | `.../MCSMIP/stats_mcsmip/mcsmip_mcs_tracks_final_<dates>.nc` (dense netCDF) | `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/mcs_global_v3/MCSMIP/stats/` |
+| `obs` | `.../MCS_Global/V3/MCSMIP/mcstracking_mcsmip/<dates>/` (CFS) | `.../MCSMIP/stats_mcsmip/mcsmip_mcs_tracks_final_<dates>.nc` (dense netCDF) | `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/mcs_global_v3/MCSMIP/stats/` (2010-2020; the 2007-2017 files are there too) |
+| `gsmap` | `/pscratch/sd/w/wcmca1/GSMaP/mcs_tbpf/<year>/mcstracking/<dates>/` | `.../GSMaP/mcs_tbpf/<year>/stats/mcs_tracks_final_<dates>.nc` (dense netCDF; also row tables) | `.../SCREAM-decadal/mcs_global_gsmapv8/MCSMIP/stats/` |
 | `scream3_ctl` | `/pscratch/sd/w/wcmca1/SCREAM-decadal/mcs_tbpf/ne1024/<year>/mcstracking/<dates>/` | `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/ne1024/stats/` (dense netCDF) | same folder |
 | `scream3_tune` | `/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/mcstracking/20190803.0000_20210306.0000/` | `/global/cfs/cdirs/m1867/zfeng/E3SM/SCREAMv1/cess2/global/mcs/stats/` (row tables and dense netCDF) | same folder (copy in `SCREAM-decadal/cess2/stats/`) |
 | `scream13_ctl` | `.../mcs_tbpf/ne256/ctl/<year>/mcstracking/<dates>/` | `.../SCREAM-decadal/ne256/ctl/stats/` (dense netCDF) | same folder |
@@ -88,6 +91,7 @@ Compared with one config per data set. The same in all: `cloudtb_core/cold/warm`
 | precipitation | `precipitation` | `precip_total_surf_mass_flux` | `pr` | `precip_total_surf_mass_flux` | `PRECT` |
 | other keys only here | `idclouds_hourly: 1`, `idclouds_minute: 30` | | | | `core_operator: lt`, `growth_method: edt`, `calendar` (see below) |
 
+* **GSMaPv8** (`gsmap`) has the settings of the column OBS (V3); only the precipitation input differs ([tracking/gsmap](tracking/gsmap/README.md)).
 * **E3SM threshold.** `heavy_rainrate_thresh` is 2.0 mm/h for E3SM and 10 mm/h for OBS and SCREAM: at 10 mm/h the coarse E3SM runs have very few MCSs
   (sensitivity tests: Step 2e of the [main README](../README.md), `Notebooks/plot_mcs_heavyrain_sensitivity_e3sm.ipynb`). The 10 mm/h E3SM outputs
   (`mcs_tbpf/`) still exist next to the 2 mm/h ones (`mcs_tbpf_hr2p0/`). The notebooks use 2 mm/h.
@@ -133,6 +137,8 @@ The SCREAM decadal input files (remapped to 0.1 degree) were made by Hsi-Yen Ma 
 | location | content |
 |---|---|
 | `scripts/combine_filter_mcs_trackstats.py` | yearly statistics (dense netCDF or row tables) -> one Parquet file per region |
+| `tracking/gsmap/publish_obs_data.py` | copies the 2010-2020 data of the two observations to CFS and checks the copy (section 8) |
+| `tracking/gsmap/hpss/` | HPSS backup of the GSMaPv8 data and of the analysis data of both observations (section 8) |
 | `tracking/obs_scream_decadal/gen_*_taskfarmer.py` + `scripts/run_mcs_monthly_rainmap_latlon.sh` | monthly MCS rain maps (old workflow; the E3SM runs write them as a tracking step) |
 | `scripts/calc_mcs_rainmap_climo_from_monthly.py` | monthly climatology of the rain maps |
 | `scripts/gen_mergir_missing_data_taskfarmer.py`, `calc_mergir_missing_data.py` | MergedIR valid-data counts (OBS mask of the maps) |
@@ -145,10 +151,12 @@ The SCREAM decadal input files (remapped to 0.1 degree) were made by Hsi-Yen Ma 
 | notebook | shows | main input |
 |---|---|---|
 | `plot_tropical_mcs_trackstats_all_sources.ipynb` | tropical MCS track statistics, box plots, composite life cycles | combined `tropics` Parquet files (section 2) |
-| `plot_global_mcs_climo_rainmap_scream_e3sm_obs.ipynb` | MCS cloud frequency, precipitation and precipitation fraction maps | monthly rain-map climatologies |
+| `plot_global_mcs_climo_rainmap_scream_e3sm_obs.ipynb` | total precipitation, MCS cloud frequency, precipitation and precipitation fraction maps | monthly rain-map climatologies |
 | `plot_mcs_heavyrain_sensitivity_e3sm.ipynb` | E3SM `heavy_rainrate_thresh` sensitivity | `mcs_tbpf_sens` runs (made by `gen_heavyrain_sensitivity.py`) |
 | `plot_tropical_rainrate_pdf_all_sources.ipynb` | rain-rate distributions | output of `rainrate_hist/` (`SCREAM-decadal/mcs_rainhist`) |
 | `plot_global_env_climo_scream_e3sm_obs.ipynb` | environment climatology maps | output of `mcs_environment/monthly` (`SCREAM-decadal/monthly_env`) |
+| `analyze_mcs_env_composites_land_ocean.ipynb` | environment along the MCS life cycle, ocean and land | output of `mcs_environment/` (`SCREAM-decadal/mcs_env`) |
+| `compare_mcs_env_gsmap_imerg_2010_2017.ipynb` | record (not re-run) of why GSMaPv8 is in the environment composites | environment files of both observations, 2010-2017 |
 
 The CFS paths that each notebook reads are in its configuration cell.
 
@@ -187,6 +195,8 @@ The default `--code-dir` is `tbpf_code_a4b8ad8`; the production used `--code-dir
 
 One 7-day animation per data set on the same map (0-30 N, 20 W - 40 E): Tb, precipitation, MCS outlines (dark red), tracks and track numbers;
 hourly frames at 4 frames per second (42 s). Environment: `/global/common/software/m1867/python/pyflex26.3`; run on a compute node.
+There are two observations: `obs` (IMERGv7) and `gsmap` (GSMaPv8: the same MergedIR Tb and MCSMIP tracking, rain from GSMaP V8 `hourlyPrecipRate`,
+2010-2020, [tracking/gsmap](tracking/gsmap)). Both show the same week.
 
 | file in `animation/` | content |
 |---|---|
@@ -198,9 +208,10 @@ hourly frames at 4 frames per second (42 s). Environment: `/global/common/softwa
 ```bash
 cd mcs_resolution/animation
 python make_mcs_animation_sahel.py --source all --check-only                  # checks only
-python make_mcs_animation_sahel.py --source all --workers 64                  # all 7 animations
+python make_mcs_animation_sahel.py --source all --workers 64                  # all 8 animations
+python make_mcs_animation_sahel.py --source obs gsmap --workers 64            # the two observations
 python make_mcs_animation_sahel.py --source obs --start 2010-08-07            # another week of one data set
-python select_sahel_periods.py --sources obs --top 8                          # more candidate periods
+python select_sahel_periods.py --sources obs gsmap --top 10                   # candidate periods of the observations
 ```
 
 The look needs the options `--var2_levels`, `--oob_color_l/h` and `--tb_nan_color` of `plot_mcs_tracks.py`, added to PyFLEXTRKR on 2026-11-25
@@ -217,9 +228,10 @@ behind the choice of the look (`review_round2/`, `review_round3/`). pscratch is 
 Same rules for all data sets: MCSs with a lifetime of 12 h or more and a largest cold cloud area (over the whole life) of 100,000 km2 or more;
 their hourly time steps with the center in 5-20 N, 18 W - 35 E, May to September; score of a 7-day window = sum of the cold cloud area over those time steps
 (area-time integral). The best non-overlapping windows were checked for complete pixel files and missing Tb. The models are free-running, so the dates differ
-between data sets and are not comparable day by day.
+between data sets and are not comparable day by day. The two observations show the same week: in the years 2010-2020, 2016-07-18 ranks first for
+IMERGv7 and for GSMaPv8 (the next two weeks of IMERGv7 are 2010-08-07 and 2018-09-01). Until 2026-11-28 the IMERG movie showed 2007-08-26 to 09-01.
 
-Rank 1 was taken for six data sets. For 13-km CTL rank 2 was taken: in rank 1 (1999-06-07) only 3 of the 57 MCSs moved clearly westward
+Rank 1 was taken for seven data sets. For 13-km CTL rank 2 was taken: in rank 1 (1999-06-07) only 3 of the 57 MCSs moved clearly westward
 (5 degrees or more in the core box), most were nearly stationary clusters. This second step was a judgment from the track maps, not part of the score.
 
 Columns: score in 10^6 km2 h; MCSs = qualifying MCSs in the core box; >=18 h = those with 18 h or more in the box; longest = most hours in the box;
@@ -227,7 +239,8 @@ area = largest cold cloud area in 10^5 km2.
 
 | key | period | rank | score | MCSs | >=18 h | longest [h] | area | moved west / east |
 |---|---|---|---|---|---|---|---|---|
-| `obs` | 2007-08-26 to 09-01 | 1 | 163 | 64 | 27 | 57 | 13.4 | 19 / 0 |
+| `obs` | 2016-07-18 to 07-24 | 1 | 157 | 62 | 25 | 43 | 11.2 | 21 / 0 |
+| `gsmap` | 2016-07-18 to 07-24 | 1 | 153 | 61 | 27 | 43 | 11.2 | 20 / 0 |
 | `scream3_ctl` | 2003-07-22 to 07-28 | 1 | 266 | 48 | 18 | 100 | 14.8 | 16 / 0 |
 | `scream3_tune` | 2020-08-15 to 08-21 | 1 | 200 | 39 | 16 | 53 | 12.1 | 13 / 0 |
 | `scream13_ctl` | 1999-07-17 to 07-23 | 2 | 219 | 35 | 14 | 102 | 15.4 | 8 / 0 |
@@ -245,7 +258,8 @@ rain amount that is drawn, all 168 frames of each animated week (2 and 1 mm/h fo
 
 | key | whole map, from 2 / 1 / **0.5** mm/h [%] | inside MCS outlines, from 2 / 1 / **0.5** mm/h [%] |
 |---|---|---|
-| `obs` | 67 / 83 / **92** | 80 / 92 / **97** |
+| `obs` | 71 / 86 / **93** | 82 / 93 / **97** |
+| `gsmap` | 74 / 85 / **93** | 81 / 92 / **98** |
 | `scream3_ctl` | 85 / 91 / **95** | 89 / 95 / **98** |
 | `scream3_tune` | 86 / 93 / **96** | 91 / 96 / **98** |
 | `scream13_ctl` | 85 / 92 / **95** | 91 / 96 / **98** |
@@ -253,8 +267,8 @@ rain amount that is drawn, all 168 frames of each animated week (2 and 1 mm/h fo
 | `e3sm25` | 17 / 38 / **73** | 33 / 61 / **90** |
 | `e3sm100` | 17 / 44 / **75** | 35 / 71 / **92** |
 
-Rain of 30 mm/h and more (violet) is 2-4 % of the pixels with rain in the four SCREAM weeks, 0.04 % in the OBS week and nearly absent in the two E3SM weeks.
-(All of these are numbers of one week each, not a comparison of the data sets.)
+Rain of 30 mm/h and more (violet) is 2-4 % of the drawn rain pixels in the four SCREAM weeks, 0.4 % in the GSMaPv8 week, 0.02 % in the IMERGv7 week and
+nearly absent in the two E3SM weeks. (All of these are numbers of one week each, not a comparison of the data sets.)
 
 **Pixels without Tb.** The pixel files have NaN for two different things and do not record which:
 
@@ -265,8 +279,9 @@ Rain of 30 mm/h and more (violet) is 2-4 % of the pixels with rain in the four S
 | both | NaN in the pixel file; both count toward `miss_thresh` (0.4), above which a frame is skipped | |
 
 Which one a pixel is can only be told from the raw input. Checked for all 168 frames of each animated week, map box: in the six model data sets every pixel
-without Tb is above 330 K in the raw input; in OBS every one is missing in the raw MergedIR file. So the model movies draw them like the warmest Tb
-(`tb_nan_color: warm`) and the OBS movie in a very light color of its own (`papayawhip`). **The plot does not know the reason:** for another period, check it
+without Tb is above 330 K in the raw input. The week of the two observations has no pixel without Tb in the box. In the IMERG week shown before (2007)
+every such pixel was missing in the raw MergedIR file. So the model movies draw them like the warmest Tb (`tb_nan_color: warm`), and the two observation
+movies are set to draw them in a very light color of its own (`papayawhip`). **The plot does not know the reason:** for another period, check it
 first. The tracking is not affected by the hot pixels as cloud (clouds are below 261 K).
 
 The outlines are 2 pixels wide (`perim_thick: 20` km; the plotting code converts with the `pixel_radius` of the config, 10 km in all of them, on the
@@ -312,6 +327,7 @@ python mcs_resolution/tracking/scream_cess2/rebuild_zarr_metadata.py --verify --
 **On purgeable scratch only, or mainly:**
 * the SCREAM decadal and Cess2 pixel files (`/pscratch/sd/w/wcmca1/...`); their backup state was not checked (none was on the candidate list of 2026-11-23);
 * the E3SM pixel files and yearly trees (`/pscratch/sd/f/feng045/E3SM_polun/`); HPSS backup: `docs/hpss_e3sm.md`;
+* the GSMaPv8 pixel files, tracking folders and combined input files (`/pscratch/sd/w/wcmca1/GSMaP/`) and the IMERGv7 1 degree files; HPSS: section 8;
 * the pinned code worktrees (`/pscratch/sd/f/feng045/tbpf_code_*`; the commits are in the PyFLEXTRKR-dev repository).
 
 **Open items:**
@@ -321,3 +337,60 @@ python mcs_resolution/tracking/scream_cess2/rebuild_zarr_metadata.py --verify --
 * The PyFLEXTRKR commit of the SCREAM decadal and OBS runs is not recorded here.
 * `tests/test_rainmap_notebook.py::test_configuration_of_the_zonal_panels` fails because the legend columns of the rain-map notebook (commit f62fa14)
   differ from the values in the test. This is independent of this folder.
+
+## 8. Observations 2010-2020: data on CFS and HPSS
+
+IMERGv7 and GSMaPv8 over the same years, 2010-2020. `B` = `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal`.
+
+### CFS: what the evaluation notebooks read
+
+| data (2010-2020) | IMERGv7 | GSMaPv8 |
+|---|---|---|
+| combined track statistics: `mcs_tracks_final_combined_{tropics,global}_2010_2020.parquet` | `B/mcs_global_v3/MCSMIP/stats/` | `B/mcs_global_gsmapv8/MCSMIP/stats/` |
+| rain-map climatology `mcs_rainmap_monthly_climo_201001_202012.nc` | `B/mcs_global_v3/MCSMIP/monthly/` | `B/mcs_global_gsmapv8/MCSMIP/monthly/` |
+| monthly rain maps (interannual band) | `/global/cfs/cdirs/wcm_shr/gsharing/MCS_Global/V3/MCSMIP/stats_mcsmip/monthly/` | `B/mcs_global_gsmapv8/MCSMIP/monthly/` |
+| cache of the zonal-mean band `obs_zonal_annual_2010_2020_ANN.nc` | `B/mcs_global_v3/` | `B/mcs_global_gsmapv8/` |
+| 1 degree rain-rate histograms | `B/mcs_rainhist/OBS_2010_2020/` | `B/mcs_rainhist/GSMaP/` |
+| environment along the MCS tracks | `B/mcs_env/OBS_2010_2020/` | `B/mcs_env/GSMaP/` |
+
+Copied on 2026-11-28 with [tracking/gsmap/publish_obs_data.py](tracking/gsmap/publish_obs_data.py) (436 files, 13.4 GB; the sha256 of every copy equals that of
+its source). The IMERGv7 products of 2007-2017 stay beside them (`..._2007_2017`, `mcs_rainhist/OBS/`, `mcs_env/OBS/`). The notebooks write their figures to
+`B/figures_resolution/{mcs,mcs_env,mcs_rainhist}/`; the figures made with IMERGv7 2007-2017 (before 2026-11-28) are in
+`B/figures_resolution/archive_obs2007_2017/`. Not on CFS: pixel files, 1 degree files, tracking folders and combined input files.
+
+### HPSS
+
+| content | HPSS (under `/home/f/feng045/`) | tool | member paths relative to | state |
+|---|---|---|---|---|
+| GSMaPv8 tracking outputs, one archive per year: `<year>/` (pixel files, 1 degree files, statistics, tracking, profile) and `campaign_<year>/` | `GSMaP/mcs_tbpf/<year>.tar` + `.idx` + `.links.tsv`, 2010-2020 | htar | `/pscratch/sd/w/wcmca1/GSMaP/mcs_tbpf` | verified 2026-11-29 |
+| combined MergedIR Tb + GSMaP V8 input files | `GSMaP/IR_GSMaP_Combined_V8/<year>.tar`, `_reports.tar` | htar | `.../GSMaP/IR_GSMaP_Combined_V8` | verified 2026-11-29 |
+| the GSMaPv8 CFS data of the table above (8.1 GB) | `GSMaP/analysis_stats_2010_2020.tar` | htar | `B` | verified 2026-11-28 |
+| the IMERGv7 CFS data of the table above (5.3 GB) | `SCREAM-decadal/IMERGv7_stats/analysis_stats_2010_2020.tar` | htar | `B` | verified 2026-11-28 |
+| IMERGv7 1 degree pixel files, 2007-2020 (122,692; 2018-2020 added 2026-11-28) | `SCREAM-decadal/IMERGv7` | zstash (update) | `/pscratch/sd/w/wcmca1/MCSMIP` | verified 2026-11-28 (job 62186422: all 122,692 read back, md5) |
+| raw GSMaP V8 hourly files (archived before this study) | `GSMaP/orig/<year>.tar` | htar | | not checked here |
+
+The pixel files and yearly statistics of IMERGv7 are the published global MCS V3 data set on CFS (`wcm_shr`); they are not part of this backup.
+
+**Verified** means: `htar -K -Hverify=crc` read the archive back, the member list that HPSS reports equals the list that was written, and 5 files per archive
+were restored and are byte-identical to their sources (zstash: `rainrate_hist/hpss/slurm_zstash_1deg.sbatch`, which reads the tars back and compares the md5
+of every file). Written by [tracking/gsmap/hpss/hpss_gsmap_backup.py](tracking/gsmap/hpss/hpss_gsmap_backup.py) with the tools of the E3SM backup
+([../docs/hpss_e3sm.md](../docs/hpss_e3sm.md)). **Symbolic links are not in the tar** (the stitched months of the tracking folders): they are listed in
+`<tar>.links.tsv` next to it.
+
+### Restore
+
+`htar` and `hsi` need a login node or the xfer queue.
+
+```bash
+REPO=/global/u1/f/feng045/program/scream
+mkdir -p $SCRATCH/restore/gsmap_mcs && cd $SCRATCH/restore/gsmap_mcs
+htar -tf /home/f/feng045/GSMaP/mcs_tbpf/2016.tar | less                 # the members (reads only the index)
+htar -xvf /home/f/feng045/GSMaP/mcs_tbpf/2016.tar                       # everything; or name files or folders: ... 2016/stats
+# recreate the symbolic links of that archive in the same folder (links into the original tree are rewritten to point here)
+python $REPO/mcs_resolution/tracking/gsmap/hpss/hpss_gsmap_backup.py --restore-links /home/f/feng045/GSMaP/mcs_tbpf/2016.tar --dest $PWD --work-dir $PWD/_hpss_logs
+# the analysis data: the members are relative to B
+htar -xvf /home/f/feng045/GSMaP/analysis_stats_2010_2020.tar
+# IMERGv7 1 degree files
+source /global/common/software/e3sm/anaconda_envs/load_latest_e3sm_unified_pm-cpu.sh
+zstash extract --hpss=/home/f/feng045/SCREAM-decadal/IMERGv7 "mcstracking_1deg/20180101.0000_20190101.0000/*"
+```

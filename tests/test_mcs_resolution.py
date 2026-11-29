@@ -15,18 +15,19 @@ sys.path.insert(0, ANIMATION)
 import sahel_common as common_tools  # noqa: E402
 import select_sahel_periods as select  # noqa: E402
 
-KEYS = ['obs', 'scream3_ctl', 'scream3_tune', 'scream13_ctl', 'scream13_tune', 'e3sm25', 'e3sm100']
+KEYS = ['obs', 'gsmap', 'scream3_ctl', 'scream3_tune', 'scream13_ctl', 'scream13_tune', 'e3sm25', 'e3sm100']
 CORE = {'lon_min': -18.0, 'lon_max': 35.0, 'lat_min': 5.0, 'lat_max': 20.0}
 
 
 def test_source_file_has_all_sources_and_keys():
-    """The seven sources of the study, each with every setting that the two tools read."""
+    """The eight sources of the study (two observations, six simulations), each with every setting that the two tools read; the observations show the same week."""
     common, sources = common_tools.load_sources()
     assert list(sources) == KEYS
     for source in sources.values():
         for key in ('label', 'title', 'config_file', 'trackstats_file', 'pixel_path', 'selection_parquet', 'start'):
             assert key in source
     assert common['ndays'] == 7
+    assert sources['obs']['start'] == sources['gsmap']['start']
 
 
 def test_paths_fill_year_and_resolve_repository_files():
@@ -38,7 +39,7 @@ def test_paths_fill_year_and_resolve_repository_files():
     assert paths['config_file'].startswith(common_tools.REPO)
 
 
-@pytest.mark.parametrize('key', ['scream3_tune', 'e3sm25', 'e3sm100'])
+@pytest.mark.parametrize('key', ['gsmap', 'scream3_tune', 'e3sm25', 'e3sm100'])
 def test_tracked_config_copies_exist(key):
     """The configs that are copies in the repository exist (the per-year decadal configs are git-ignored)."""
     _, sources = common_tools.load_sources()
@@ -108,7 +109,7 @@ def test_pairing_check_accepts_the_own_statistics_and_rejects_another(tmp_path):
 
 
 def test_the_look_reaches_the_animation_parameters_with_the_obs_exception():
-    """The shared look is in the parameters of every source; only OBS (real data gaps) draws pixels without Tb in its own color."""
+    """The shared look is in the parameters of every source; only the observations (real MergedIR gaps) draw pixels without Tb in their own color."""
     import argparse
 
     import make_mcs_animation_sahel as wrapper
@@ -123,4 +124,4 @@ def test_the_look_reaches_the_animation_parameters_with_the_obs_exception():
         assert params['var2_levels'][0] == 0.5 and params['var2_levels'][-1] == 30
         assert (params['oob_color_l'], params['oob_color_h']) == ('white', '#7f00ff')
         assert (params['perim_color'], params['perim_thick']) == ('#8b0000', 20)
-        assert params['tb_nan_color'] == ('papayawhip' if key == 'obs' else 'warm')
+        assert params['tb_nan_color'] == ('papayawhip' if key in ('obs', 'gsmap') else 'warm')

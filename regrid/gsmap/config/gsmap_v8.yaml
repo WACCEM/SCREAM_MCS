@@ -1,0 +1,48 @@
+# Combined hourly files: 30-min MergIR Tb (taken from the Tb + IMERG V07B combined files) + GSMaP V8 hourly precipitation.
+# Used by:  python gen_combine_jobs.py --config config/gsmap_v8.yaml      (checks the inputs, writes the SLURM script; submits nothing)
+#           python combine_ir_gsmap.py run --config config/gsmap_v8.yaml ...   (the worker that script calls)
+# Both grids have the same 0.1 degree cell centres (GSMaP: 90S-90N, Tb: 60S-60N), so GSMaP is NOT remapped: its 60S-60N rows are copied
+# bit for bit. Every file is checked, and a grid that differs by more than grid_tolerance stops that hour with an error.
+
+name: gsmap_v8
+
+tb:                                     # Tb source: the combined MergIR Tb + IMERG V07B files (only Tb and the coordinates are used)
+  root: /global/cfs/cdirs/wcm_shr/gsharing/MCS_Global/IR_IMERG_Combined_V07B
+  pattern: "{year}/merg_{ymdh}_10km-pixel.nc"       # {year} = YYYY, {ymdh} = YYYYMMDDHH
+  var: Tb
+
+gsmap:                                  # GSMaP_MVK V8 reanalysis (RNL), one file per hour; the time stamp is the START of the hour
+  root: /pscratch/sd/w/wcmca1/GSMaP/orig
+  pattern: "{year}/gsmap_mvk.{ymd}.{hour}00.v8.0000.?.nc"    # the last digit differs between years (0 or 1); exactly one file must match
+  var: hourlyPrecipRate                 # satellite-only estimate (not the gauge-adjusted hourlyPrecipRateGC)
+  lat_name: Latitude
+  lon_name: Longitude
+  product: GSMaP_RNL_V8
+
+output:                                 # same file name as the Tb files, so the tracking config keeps databasename: merg_
+  root: /pscratch/sd/w/wcmca1/GSMaP/IR_GSMaP_Combined_V8
+  pattern: "{year}/merg_{ymdh}_10km-pixel.nc"
+  precip_var: precipitation             # name in the output (the same as in the IMERG combined files)
+  deflate: 4                            # zlib level (shuffle is on), as in the Tb files
+
+period: {start: 2010-01-01, end: 2020-12-31}        # first and last day, both included
+
+grid_tolerance: 1.0e-4                  # [degree] largest allowed difference between the GSMaP and the Tb cell centres
+
+# An hour whose valid GSMaP values are ALL exactly zero between 60S and 60N is a defective file (global rain cannot be zero): it is written
+# as missing (NaN) and listed in the file attribute data_flags and in the report. false: copy the zeros as they are.
+mask_all_zero: true
+
+# GSMaP holds some small negative rain rates: 2010-2020, apart from the fill value, all of them lie between -0.069 and -0.00002 mm/h
+# (numerical noise; GSMaP's missing codes are -4 and below). Values from -negative_zero_tolerance up to 0 are set to 0 (counted in the
+# file and the report); lower values other than the fill value become NaN and are flagged.
+negative_zero_tolerance: 0.1             # mm/h
+
+slurm:                                  # read by gen_combine_jobs.py
+  account: m1867
+  qos: regular
+  time: "01:00:00"
+  nodes: 2
+  est_files_per_min_node: 1500          # for the time estimate in plan.txt (measured 2026-11-27: 1,494 files/min, 128 workers, 240 files)
+
+python: /global/common/software/m1867/python/pyflex26.3/bin/python

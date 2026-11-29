@@ -70,6 +70,107 @@ sources:
         variables: {}
 
   # ------------------------------------------------------------------------------------------------------------------------------
+  OBS_2010_2020:
+    # IMERGv7 (the V3 tracks) 2010-2020, the period of GSMaP, with the ERA5 streams of OBS. The combined file numbers the tracks from
+    # 2010 (local_track), so these environment files cannot be mixed with those of OBS (2007-2017)
+    label: "IMERGv7 (MCSMIP tracks 2010-2020, ERA5 0.25 deg hourly)"
+    tracks: /global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/mcs_global_v3/MCSMIP/stats/mcs_tracks_final_combined_tropics_2010_2020.parquet
+    # ERA5 stores extrapolated values below the ground: mask every pressure-level variable with the surface pressure
+    ps: {stream: era5_sp, var: SP}
+    grids:
+      era5: {stream: era5_q, lat: latitude, lon: longitude, area: cos_lat}
+    streams:
+      era5_q:
+        root: /pscratch/sd/w/wcmca1/ERA5/e5.oper.an.pl
+        pattern: "*/e5.oper.an.pl.128_133_q.ll025sc.*.nc"
+        reader: latlon_level
+        grid: era5
+        level_dim: level
+        variables:
+          q850: {from: Q, level_hpa: 850, units: "kg kg-1"}
+      era5_r:
+        root: /pscratch/sd/w/wcmca1/ERA5/e5.oper.an.pl
+        pattern: "*/e5.oper.an.pl.128_157_r.ll025sc.*.nc"
+        reader: latlon_level
+        grid: era5
+        level_dim: level
+        variables:
+          rh850: {from: R, level_hpa: 850, units: "%"}
+          rh500: {from: R, level_hpa: 500, units: "%"}
+      era5_w:
+        root: /pscratch/sd/w/wcmca1/ERA5/e5.oper.an.pl
+        pattern: "*/e5.oper.an.pl.128_135_w.ll025sc.*.nc"
+        reader: latlon_level
+        grid: era5
+        level_dim: level
+        variables:
+          omega850: {from: W, level_hpa: 850, units: "Pa s-1"}
+          omega500: {from: W, level_hpa: 500, units: "Pa s-1"}
+      era5_tcwv:
+        root: /pscratch/sd/w/wcmca1/ERA5/e5.oper.an.sfc
+        pattern: "*/e5.oper.an.sfc.128_137_tcwv.ll025sc.*.nc"
+        reader: latlon
+        grid: era5
+        variables:
+          prw: {from: TCWV, units: "kg m-2"}
+      era5_sp:
+        root: /pscratch/sd/w/wcmca1/ERA5/e5.oper.an.sfc
+        pattern: "*/e5.oper.an.sfc.128_134_sp.ll025sc.*.nc"
+        reader: latlon
+        grid: era5
+        variables: {}
+
+  # ------------------------------------------------------------------------------------------------------------------------------
+  GSMaP:
+    # GSMaPv8 hourlyPrecipRate + MergIR Tb tracks (scream/mcs_resolution/tracking/gsmap); the same ERA5 streams as OBS
+    label: "GSMaPv8 (MCSMIP tracks, ERA5 0.25 deg hourly)"
+    tracks: /global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/mcs_global_gsmapv8/MCSMIP/stats/mcs_tracks_final_combined_tropics_2010_2020.parquet
+    # ERA5 stores extrapolated values below the ground: mask every pressure-level variable with the surface pressure
+    ps: {stream: era5_sp, var: SP}
+    grids:
+      era5: {stream: era5_q, lat: latitude, lon: longitude, area: cos_lat}
+    streams:
+      era5_q:
+        root: /pscratch/sd/w/wcmca1/ERA5/e5.oper.an.pl
+        pattern: "*/e5.oper.an.pl.128_133_q.ll025sc.*.nc"
+        reader: latlon_level
+        grid: era5
+        level_dim: level
+        variables:
+          q850: {from: Q, level_hpa: 850, units: "kg kg-1"}
+      era5_r:
+        root: /pscratch/sd/w/wcmca1/ERA5/e5.oper.an.pl
+        pattern: "*/e5.oper.an.pl.128_157_r.ll025sc.*.nc"
+        reader: latlon_level
+        grid: era5
+        level_dim: level
+        variables:
+          rh850: {from: R, level_hpa: 850, units: "%"}
+          rh500: {from: R, level_hpa: 500, units: "%"}
+      era5_w:
+        root: /pscratch/sd/w/wcmca1/ERA5/e5.oper.an.pl
+        pattern: "*/e5.oper.an.pl.128_135_w.ll025sc.*.nc"
+        reader: latlon_level
+        grid: era5
+        level_dim: level
+        variables:
+          omega850: {from: W, level_hpa: 850, units: "Pa s-1"}
+          omega500: {from: W, level_hpa: 500, units: "Pa s-1"}
+      era5_tcwv:
+        root: /pscratch/sd/w/wcmca1/ERA5/e5.oper.an.sfc
+        pattern: "*/e5.oper.an.sfc.128_137_tcwv.ll025sc.*.nc"
+        reader: latlon
+        grid: era5
+        variables:
+          prw: {from: TCWV, units: "kg m-2"}
+      era5_sp:
+        root: /pscratch/sd/w/wcmca1/ERA5/e5.oper.an.sfc
+        pattern: "*/e5.oper.an.sfc.128_134_sp.ll025sc.*.nc"
+        reader: latlon
+        grid: era5
+        variables: {}
+
+  # ------------------------------------------------------------------------------------------------------------------------------
   3km_CTL:
     label: "3-km CTL (SCREAM-decadal ne1024; environment coarsened to ne30pg2)"
     tracks: /global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/ne1024/stats/mcs_tracks_final_combined_tropics_1995_2005.parquet

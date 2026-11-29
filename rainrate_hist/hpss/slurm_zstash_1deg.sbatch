@@ -8,6 +8,7 @@
 #   TARGET   scream  update /home/f/feng045/SCREAM-decadal           (ne1024, ne256/ctl, ne256/tune)
 #            cess2   update /home/f/feng045/SCREAMv1-cess2           (SCREAMv1 Cess2, the 3-km TUNE run)
 #            imerg   create /home/f/feng045/SCREAM-decadal/IMERGv7   (IMERG V7; later submissions update it)
+#                    2007-2017: 96,394 files (2026-11-25); 2018-2020 added 2026-11-28 (26,298 files): 122,692
 #
 # The three archives are independent and may run at the same time. Never run two jobs on ONE archive: both would rewrite its index.db.
 # zstash create / update have no --workers option (only extract and check have it): one process builds one tar at a time.
@@ -55,7 +56,7 @@ case "$TARGET" in
         HPSS=/home/f/feng045/SCREAM-decadal/IMERGv7
         INCLUDE="mcstracking_1deg/*.nc"
         GLOBS=("mcstracking_1deg/*/*.nc")
-        EXPECT=96394 ;;
+        EXPECT=122692 ;;
     *)
         echo "unknown TARGET '$TARGET' (scream, cess2 or imerg)"; exit 2 ;;
 esac

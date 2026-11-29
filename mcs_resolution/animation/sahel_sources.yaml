@@ -1,5 +1,6 @@
 # Data sources of the Sahel MCS animations (MCS resolution-sensitivity study): read by select_sahel_periods.py and
-# make_mcs_animation_sahel.py. The keys are those of the SOURCES dictionary in Notebooks/plot_tropical_mcs_trackstats_all_sources.ipynb.
+# make_mcs_animation_sahel.py. The keys are those of the SOURCES dictionary in Notebooks/plot_tropical_mcs_trackstats_all_sources.ipynb
+# (gsmap: its _gsmap copy). The two observations (obs, gsmap) show the same week.
 #
 # Per source:
 #   label             name in printed tables
@@ -36,14 +37,25 @@ common:
 
 sources:
   obs:
-    label: OBS (IMERG V7)
-    title: "OBS GPM Tb+IMERG V07"
+    label: IMERGv7
+    title: "IMERGv7 + MergIR Tb"
     config_file: /global/cfs/cdirs/wcm_shr/gsharing/MCS_Global/V3/MCSMIP/config_mcs_tbpf_imergv7_mcsmip.yml
     trackstats_file: /global/cfs/cdirs/wcm_shr/gsharing/MCS_Global/V3/MCSMIP/stats_mcsmip/mcsmip_mcs_tracks_final_{year}0101.0000_{next}0101.0000.nc
     pixel_path: /global/cfs/cdirs/wcm_shr/gsharing/MCS_Global/V3/MCSMIP/mcstracking_mcsmip/{year}0101.0000_{next}0101.0000/
-    selection_parquet: /global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/mcs_global_v3/MCSMIP/stats/mcs_tracks_final_combined_global_2007_2017.parquet
-    start: '2007-08-26'   # rank 1 of select_sahel_periods.py
+    # 2010-2020, the period of GSMaPv8 (the 2007-2017 file of the movie of 2007-08-26 is in .../mcs_global_v3/MCSMIP/stats on CFS)
+    selection_parquet: /global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/mcs_global_v3/MCSMIP/stats/mcs_tracks_final_combined_global_2010_2020.parquet
+    start: '2016-07-18'   # rank 1 of select_sahel_periods.py for both obs and gsmap (2010-2020); the same week as gsmap
     look: {tb_nan_color: papayawhip}   # real data gaps of MergedIR: a very light color of their own
+
+  gsmap:                             # the second observation: the same MergIR Tb as obs, GSMaP V8 hourlyPrecipRate (tracking/gsmap)
+    label: GSMaPv8
+    title: "GSMaPv8 + MergIR Tb"
+    config_file: mcs_resolution/tracking/gsmap/as_run/campaign_{year}/config_mcs_tbpf_gsmapv8_mcsmip_template_stats{year}01_{year}12.yml
+    trackstats_file: /pscratch/sd/w/wcmca1/GSMaP/mcs_tbpf/{year}/stats/mcs_tracks_final_{year}0101.0000_{next}0101.0000.nc
+    pixel_path: /pscratch/sd/w/wcmca1/GSMaP/mcs_tbpf/{year}/mcstracking/{year}0101.0000_{next}0101.0000/
+    selection_parquet: /global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/mcs_global_gsmapv8/MCSMIP/stats/mcs_tracks_final_combined_global_2010_2020.parquet
+    start: '2016-07-18'   # rank 1 of select_sahel_periods.py for both obs and gsmap (2010-2020); the same week as obs
+    look: {tb_nan_color: papayawhip}   # the same MergedIR gaps as obs
 
   scream3_ctl:
     label: 3-km CTL (SCREAM ne1024)

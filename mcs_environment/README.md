@@ -95,6 +95,27 @@ tracks = ...                                # join with the track statistics on 
 
 13-km CTL and 13-km TUNE: add a block to `config/sources.yaml` when the environment files are located (copy `3km_CTL`, set `tracks`, `root`, `pattern`, grid and variable names).
 
+**`GSMaP` and `OBS_2010_2020`** (2026-11-28): the OBS streams (ERA5) along the MCS tracks of the two observations over the same years, 2010-2020. `GSMaP` is the
+GSMaPv8 tracking ([../mcs_resolution/tracking/gsmap](../mcs_resolution/tracking/gsmap/README.md)); `OBS_2010_2020` is the IMERGv7 (V3) tracking of `OBS`, with
+a combined track file of 2010-2020. That file numbers the tracks (`local_track`) from 2010, so its environment files cannot be mixed with those of `OBS`
+(2007-2017), and all 11 years were extracted again.
+
+| source | combined environment file in `/pscratch/sd/f/feng045/mcs_env/` (copied to CFS, see "Data on CFS") | rows | size |
+|---|---|---|---|
+| `OBS_2010_2020` | `OBS_2010_2020/mcs_env_OBS_2010_2020_tropics_2010_2020.parquet` | 42,200,688 | 977 MB |
+| `GSMaP` | `GSMaP/mcs_env_GSMaP_tropics_2010_2020.parquet` | 36,182,040 | 841 MB |
+
+One job per year, 7-13 min each. Every year of both sources passes `check_mcs_env_output.py --brute-force 20`; the years extracted for this round
+(`OBS_2010_2020` 2010-2020, `GSMaP` 2018-2020) have no sample without an ERA5 snapshot. The track files of both sources are the combined Parquet files
+on CFS (`config/sources.yaml`). The files extracted on 2026-11-28 name the pscratch copies of these track files in their metadata (the same bytes), so the
+composite notebook sets `tracks_file` for these two sources.
+
+`../Notebooks/compare_mcs_env_gsmap_imerg_2010_2017.ipynb` is the record of why GSMaPv8 was added to the composites: over 2010-2017, with the same selection,
+it is visibly apart from IMERGv7 over ocean (largest gap in omega850, where GSMaPv8 ascends more strongly after initiation) and nearly the same over land.
+Since 2026-11-28 both observations over 2010-2020 are in `../Notebooks/analyze_mcs_env_composites_land_ocean.ipynb` (only IMERGv7 is shaded). Checked:
+the simulation composites and robust-track lists are identical to those with ERA5 (OBS) 2007-2017 before, and restricted to 2010-2017 the new files give
+exactly the IMERGv7 and GSMaPv8 composites of the comparison notebook.
+
 ## Configuration (`config/sources.yaml`)
 
 Raw names live only there. A source has `tracks`, `ps` (null or `{stream, var}`), `grids` (name -> `{stream, lat, lon, area}`) and `streams` (name -> `{root, pattern, reader, grid,
@@ -149,8 +170,7 @@ success), and the parent assembles the year into one file. Rows without a snapsh
 `../Notebooks/analyze_mcs_env_composites_land_ocean.ipynb` joins the track statistics (`mcs_tracks_final_combined_*.parquet`) with these environment files, selects the **robust MCS tracks**
 of Paccini et al. (2026) **inside the notebook**, splits them into ocean and land tracks with `pf_landfrac` (the convention of `plot_tropical_mcs_trackstats_all_sources.ipynb`: ocean = lifetime maximum
 < 0.1, land = lifetime minimum > 0.9) and makes the distributions at initiation (her Fig. 4) and the median evolution -24 ... +24 h with the ERA5 interquartile range (her Fig. 5), plus the mean evolution of
-`analyze_envvars_evolution.ipynb`. Only the *Configuration* cell is edited (files of the sources, circle diameter = 400 km = 200-km radius, filter parameters); the track file is taken from the metadata of the
-environment file. Since 2026-11-23 the notebook reads the CFS copy `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/mcs_env/<source>/` and writes figures, composite tables and the robust track lists to `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/figures_resolution/mcs_env/` (the earlier outputs are in `$SCRATCH/mcs_env/figures/`); the plots have a dotted grid above the shaded band. Run it on a compute node (`jupyter nbconvert --execute`, kernel `pyflex26_3`, one minute).
+`analyze_envvars_evolution.ipynb`. Only the *Configuration* cell is edited (files of the sources, circle diameter = 400 km = 200-km radius, filter parameters); the track file is taken from the metadata of the environment file, or from `tracks_file` of the configuration (set for the two observations of 2010-2020). Since 2026-11-23 the notebook reads the CFS copy `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/mcs_env/<source>/` and writes figures, composite tables and the robust track lists to `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/figures_resolution/mcs_env/` (the earlier outputs are in `$SCRATCH/mcs_env/figures/`); the plots have a dotted grid above the shaded band. Run it on a compute node (`jupyter nbconvert --execute`, kernel `pyflex26_3`, one minute).
 
 The criteria (tropics; first two steps non-MCS; MCS steps in one unbroken block; `isnan(start_split_cloudnumber) & isnan(end_merge_cloudnumber)`; `mcs_status` = 1 at the maximum of `total_rain`; duration <= 95th percentile
 of the tracks that pass the others, per source and surface) are in `select_robust_tracks` / `apply_criteria`; the notebook prints the funnel and a **variants table** with the counts that the choices of the GSRM
@@ -164,9 +184,9 @@ split_merge='status', ocean_rule='sum', duration_pct=None`) the functions reprod
 `era5_copy/README.md` (step-by-step Globus guide), `era5_copy/make_era5_globus_script.sh`, `verify_era5_copy.sh`. Code: `mcsenv/` (`config`, `derive`, `grid`, `tracks`, `fileindex`, `readers`, `extract`,
 `outputs`), `extract_mcs_env.py`, `combine_mcs_env.py`, `gen_mcs_env_jobs.py` + `slurm_template.sh`, `check_mcs_env_output.py`, `validate_humidity_formulas.py`; tests in `../tests/test_mcs_env_*.py`.
 
-## Data on CFS (inventory, copy of 2026-11-23)
+## Data on CFS (inventory, copy of 2026-11-23; the two sources of 2010-2020 added on 2026-11-28)
 
-The processed near-storm environment is archived on CFS in `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/mcs_env/<source>/` (45 Parquet files, 3.62 GB; group m1867). It is a plain copy of the pscratch production folder
+The processed near-storm environment is archived on CFS in `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/mcs_env/<source>/` (45 Parquet files, 3.62 GB, on 2026-11-23, plus 24 files, 3.64 GB, of the two sources of 2010-2020 on 2026-11-28; group m1867). It is a plain copy of the pscratch production folder
 `$SCRATCH/mcs_env` (`rsync -rt`, nothing deleted); a full-checksum dry run (`rsync -rcn`) reports no difference and the byte count agrees. Same file names as on pscratch; per source one file per year,
 `mcs_env_<source>_<year>.parquet`, and one combined file `mcs_env_<source>_tropics_<first>_<last>.parquet` (what the composite notebook reads). Version 1.1.0 of the code, circle diameters 200 / 400 / 600 km,
 nominal relative-time grid from -24 h (columns and units: "Output file" above).
@@ -174,6 +194,8 @@ nominal relative-time grid from -24 h (columns and units: "Output file" above).
 | source | years | files (yearly + combined) | size (yearly files; the combined file is as large) | rows of the combined file | tracks | time step | variables | track statistics (CFS) |
 |---|---|---|---|---|---|---|---|---|
 | `OBS` (ERA5 + MCSMIP tracks) | 2007-2017 | 11 + 1 | 980 MB | 42,341,919 | 337,321 | 1 h | prw q850 rh850 rh500 omega850 omega500 | `mcs_global_v3/MCSMIP/stats/` |
+| `OBS_2010_2020` (ERA5 + IMERGv7 tracks; added 2026-11-28) | 2010-2020 | 11 + 1 | 977 MB | 42,200,688 | 335,525 | 1 h | prw q850 rh850 rh500 omega850 omega500 | `mcs_global_v3/MCSMIP/stats/` |
+| `GSMaP` (ERA5 + GSMaPv8 tracks; added 2026-11-28) | 2010-2020 | 11 + 1 | 841 MB | 36,182,040 | 279,854 | 1 h | the same | `mcs_global_gsmapv8/MCSMIP/stats/` |
 | `3km_CTL` | 1995-2005 | 11 + 1 | 454 MB | 17,695,566 | 413,609 | 3 h | prw q850 rh850 rh500 omega850 omega500 pr | `ne1024/stats/` |
 | `3km_TUNE` (Cess2) | 2019-2021 | 3 + 1 | 56 MB | 2,239,533 | 54,010 | 3 h | the same (`prw` only until 2020-04-10) | `E3SM/SCREAMv1/cess2/global/mcs/stats/` |
 | `25km` | 2009-2011 | 3 + 1 | 224 MB | 9,633,204 | 66,786 | 1 h | prw q850 rh850 rh500 omega500 pr | `E3SM_polun/ne120_remap_0.1deg/mcs_tbpf_hr2p0/stats/` |
@@ -184,6 +206,8 @@ nominal relative-time grid from -24 h (columns and units: "Output file" above).
 figures, composite tables and robust-track lists to `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/figures_resolution/mcs_env/` (running it on the CFS copy reproduces the earlier tables and robust-track lists exactly). The processing folder stays on pscratch;
 after a new extraction copy it again with
 `rsync -rt --no-owner --no-group --no-perms --chmod=D2770,F660 --exclude=/figures --exclude=/monthly --exclude=_index --exclude=_parts $SCRATCH/mcs_env/ /global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/mcs_env/`.
+The two sources of 2010-2020 were copied with `../mcs_resolution/tracking/gsmap/publish_obs_data.py` (sha256 checked) and are in HPSS in the two
+`analysis_stats_2010_2020.tar` archives ([../mcs_resolution/README.md](../mcs_resolution/README.md), section 8).
 The monthly maps (`monthly/`) are in `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/monthly_env/` (see `monthly/README.md`).
 
 ## Monthly-mean environment maps (1 degree)

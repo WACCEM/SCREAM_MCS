@@ -1,7 +1,7 @@
 # Coarsening MCS pixel-level files to 1° and hourly rain-rate histograms
 
 > **Status (2026-11-25).** All 7 datasets are coarsened and histogrammed (13-km TUNE rerun on 2026-11-25 with its complete 1995-2005 files). Tests: `tests/test_rainhist_core.py`, `tests/test_rainhist_pipeline.py`.
-> A copy of the histograms for the notebooks is on CFS (`/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/mcs_rainhist`).
+> A copy of the histograms for the notebooks is on CFS (`/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/mcs_rainhist`). `OBS_2010_2020` and `GSMaP` (both observations, 2010-2020) were added on 2026-11-28.
 > The bin-width study is in `Notebooks/explore_rainrate_hist_bins.ipynb` (figures in `/pscratch/sd/f/feng045/mcs_rainhist/bintest/figures/`).
 
 The hourly MCS tracking pixel files (`mcstrack_YYYYMMDD_HHMMSS.nc`, 0.1° IMERG grid, 3600 x 1200) of OBS, SCREAM and E3SM are
@@ -72,6 +72,8 @@ ncremap --no_stdin --no_cll_msr -t 1 --fl_fmt=netcdf4 -L 1 -m map_imerg0p1_to_g1
 | name | what | input (`mcstracking`) | period | calendar | files | 1° output |
 |---|---|---|---|---|---|---|
 | `OBS` | IMERG V7, MCSMIP tracking | `/global/cfs/cdirs/wcm_shr/gsharing/MCS_Global/V3/MCSMIP/mcstracking_mcsmip/<period>/` | 2007-2017 | standard | 96,394 | `/pscratch/sd/w/wcmca1/MCSMIP/mcstracking_1deg/<period>/` (the CFS folder is not writable by feng045) |
+| `OBS_2010_2020` | the input of `OBS`, over the period of `GSMaP` (2026-11-28) | as `OBS` | 2010-2020 | standard | 96,410 | as `OBS` (its 70,112 files of 2010-2017 are used as they are; 26,298 files of 2018-2020 were added); histograms on CFS: `mcs_rainhist/OBS_2010_2020/` |
+| `GSMaP` | GSMaPv8 `hourlyPrecipRate` + MergIR, MCSMIP tracking ([../mcs_resolution/tracking/gsmap](../mcs_resolution/tracking/gsmap/README.md), 2026-11-28) | `/pscratch/sd/w/wcmca1/GSMaP/mcs_tbpf/<year>/mcstracking/<period>/` | 2010-2020 | standard | 96,410 | `.../GSMaP/mcs_tbpf/<year>/mcstracking_1deg/<period>/`; histograms on CFS: `mcs_rainhist/GSMaP/` |
 | `3km_CTL` | SCREAM ne1024 (3 km) | `/pscratch/sd/w/wcmca1/SCREAM-decadal/mcs_tbpf/ne1024/<year>/mcstracking/<period>/` | 1995-2005 | noleap | 96,335 | `.../ne1024/<year>/mcstracking_1deg/<period>/` |
 | `3km_TUNE` | SCREAMv1 Cess2 | `/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/mcstracking/<period>/` | 2019-08-03 .. 2021-03-05 | noleap | 13,920 | `.../mcs/mcstracking_1deg/<period>/` |
 | `13km_CTL` | SCREAM ne256 control (13 km) | `.../mcs_tbpf/ne256/ctl/<year>/mcstracking/<period>/` | 1995-2005 | noleap | 96,352 | `.../ne256/ctl/<year>/mcstracking_1deg/<period>/` |
@@ -265,7 +267,8 @@ Production totals (`plan.txt` of the 7 datasets): 504,164 files, of which 35,089
 |---|---|---|---|
 | SCREAM ne1024, ne256 CTL and TUNE (289,047 files) | `/home/f/feng045/SCREAM-decadal` (the zstash archive of the pixel files, updated) | zstash | `.../SCREAM-decadal/mcs_tbpf` |
 | SCREAM Cess2 = 3-km TUNE (13,920) | `/home/f/feng045/SCREAMv1-cess2` (zstash, updated) | zstash | `.../SCREAMv1-cess2` |
-| IMERG V7 (96,394) | `/home/f/feng045/SCREAM-decadal/IMERGv7` (its own zstash archive) | zstash | `.../MCSMIP` |
+| IMERG V7, 2007-2020 (122,692; 2018-2020 added 2026-11-28) | `/home/f/feng045/SCREAM-decadal/IMERGv7` (its own zstash archive) | zstash | `.../MCSMIP` |
+| GSMaPv8, 2010-2020 | in the yearly archives of the tracking outputs, `/home/f/feng045/GSMaP/mcs_tbpf/<year>.tar` ([../mcs_resolution/README.md](../mcs_resolution/README.md), section 8) | htar | `.../GSMaP/mcs_tbpf` |
 | E3SM 25 km and 100 km (26,281 and 105,131) | `/home/f/feng045/E3SM_polun/<model>_remap_0.1deg/mcs_tbpf_hr2p0_mcstracking_1deg.tar` | htar | the model folder (`docs/hpss_e3sm.md`) |
 
 `hpss/slurm_zstash_1deg.sbatch` (xfer QOS, `TARGET=scream|cess2|imerg`) runs the three zstash archives; its header lists the steps. In short: the number

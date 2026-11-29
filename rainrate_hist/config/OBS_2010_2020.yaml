@@ -1,0 +1,18 @@
+# IMERGv7 (IMERG V7 + MergIR, MCSMIP: the published global MCS V3), 2010-2020, the period of GSMaPv8. The same input and 1 degree files as
+# OBS.yaml (2007-2017); a dataset name of its own, so that the histograms of both periods exist side by side. Settings shared by all
+# datasets are in common.yaml. The 1 degree files of 2010-2017 exist (made for OBS) and are skipped; only 2018-2020 are coarsened.
+name: OBS_2010_2020
+label: "IMERGv7 (MCSMIP), 2010-2020"
+calendar: standard                 # standard (leap days) | noleap
+period: {start: 2010-01-01, end: 2020-12-31}       # first and last day, both included (file time stamps from start 00:00 up to the end of the last day)
+input:
+  glob: "/global/cfs/cdirs/wcm_shr/gsharing/MCS_Global/V3/MCSMIP/mcstracking_mcsmip/*/mcstrack_*.nc"
+output:
+  # The 1 degree file of a pixel file has the same name and period folder: the text 'from' of the path (it must occur exactly once) becomes 'to'
+  replace: ["/global/cfs/cdirs/wcm_shr/gsharing/MCS_Global/V3/MCSMIP/mcstracking_mcsmip", "/pscratch/sd/w/wcmca1/MCSMIP/mcstracking_1deg"]
+slurm:
+  account: m1867
+  qos: regular
+  time: "01:30:00"            # measured: about 2,300 files/min on one node (128 workers); about 2x margin
+  nodes: 1
+  est_files_per_min_node: 2300       # for the time estimate in plan.txt
