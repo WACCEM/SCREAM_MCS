@@ -26,9 +26,8 @@ The scripts are modeled on `airscape/MRMS_Processing/scripts/hpss_backup.py` / `
 `animations_2panel_tbpf` and `quicklooks_2panel_tbpf` are not backed up unless named with `--dirs`.
 The members are the paths relative to the model folder (`mcs_tbpf/2010/mcstracking/.../mcstrack_*.nc`), so extracting into a folder recreates the tree.
 
-**State on 2026-11-25: ne120 `mcs_tbpf_sens` has NO usable archive** (the other seven are verified). htar failed twice: on 18 Nov after sending all
-the data (`munmap_chunk(): invalid pointer`), on 25 Nov after 151 MB (`I/O error 14` on one source file that reads without error afterwards). HPSS holds
-`mcs_tbpf_sens.tar` (the 151 MB piece of the second try, no `.idx`) and `mcs_tbpf_sens.tar.incomplete_20261118` (655 GB, no `.idx`).
+**State on 2026-11-26: ne120 `mcs_tbpf_sens` is on HPSS except 548 files** (6.7 GB, `heavyrain_10p0/2010/mcstracking/.../mcstrack_20100123_190000.nc`
+to `..._20100215_140000.nc`; the other seven folder archives of the first plan are verified). See the next section.
 
 ## The 1 degree pixel files (`mcs_tbpf_hr2p0_mcstracking_1deg.tar`)
 
@@ -52,6 +51,36 @@ that hold the files (`<year>/mcstracking_1deg/<period>`): it extracts them also 
 `--dest` and leaves it alone: restore both in one command, or `mcs_tbpf_hr2p0` first, or add `--overwrite`.
 
 The 1 degree files of the SCREAM runs and of IMERG are in zstash archives: `rainrate_hist/README.md`.
+
+## Splitting a directory that htar cannot write (ne120 `mcs_tbpf_sens`)
+
+htar could not write `ne120/mcs_tbpf_sens` (655 GB, 52,790 files) as one archive: twice it sent all the data and crashed before the index
+(`munmap_chunk(): invalid pointer`, exit -6). Smaller archives also stopped with `I/O error 14 on local file` (exit 70) on files that read without error
+(all 8,798 files of `heavyrain_10p0` were read in full on a compute node; htar archived the first failing file alone, and a local `htar -E` of that
+folder's whole list got past it). `htar -T 1` (one reader thread) failed on the same file, so the cause is not known; changing which files go into
+an archive changes where, and whether, it fails.
+
+Three options of the backup script deal with it:
+
+| option | effect |
+|---|---|
+| `--dirs mcs_tbpf_sens/heavyrain_1p0` | a sub-directory gets its own archive, `mcs_tbpf_sens__heavyrain_1p0.tar` (`__` stands for `/`) |
+| `--split N` | the files of each directory go into `N` archives `<name>__partKofN.tar` of consecutive files |
+| `--only-chunks K ...` | with `--split N`, only these chunks: chunk `K` of `M` = chunks `(K-1)N/M+1 .. KN/M` of `N`, so a failed chunk can be written again in smaller pieces |
+
+(`--htar-threads N` passes `-T N` to htar; it did not help here.) The restore script knows these names: `--dirs mcs_tbpf_sens` selects every part,
+`--path` works as for a single archive, and the files of chunks are checked one by one, so restoring one chunk never makes another look restored.
+
+What HPSS holds in `ne120_remap_0.1deg` (checked 2026-11-26 against the indexes: 52,242 of 52,790 files, none twice):
+
+* `mcs_tbpf_sens__baseline_2010.tar`, `mcs_tbpf_sens__heavyrain_{1p0,1p5,2p0,3p0,5p0}.tar`;
+* of `heavyrain_10p0`: `..__2010__stats.tar`, `..__2010__profile.tar`, `..__logs.tar`, `..__2010__mcstracking__part{2,4}of4.tar` and
+  `..__part{1,3,4,9,10,11,12}of16.tar`. **Missing: chunk 2 of 16** (the 548 files above);
+* three single files copied with `hsi put` (no htar): `mcs_tbpf_sens__submissions.jsonl`, `mcs_tbpf_sens__heavyrain_10p0__config_ne120_2010_hr10p0.yml`
+  and `..__slurm_ne120_hr10p0.sh`;
+* one link is in no manifest (it lies between the split sub-directories): `mcs_tbpf_sens/heavyrain_10p0/2010/tracking` ->
+  `<root>/ne120_remap_0.1deg/mcs_tbpf/2010/tracking` (like the `tracking` link of the other runs);
+* `*.incomplete_<date>*` are the pieces of the failed runs (no `.idx`, not usable; the scripts ignore them; none was deleted).
 
 ## The symbolic links (read this before restoring)
 

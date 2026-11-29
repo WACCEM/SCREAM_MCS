@@ -42,6 +42,8 @@ MEMBER_MAX_BYTES = 64 * 10 ** 9                  # documented ~68 GB; the conser
 ARCHIVE_MIN_BYTES, ARCHIVE_MAX_BYTES = 100 * 10 ** 9, 2 * 10 ** 12   # recommended range of an htar bundle
 MEMBERS_DEFAULT, MEMBERS_HARD = 1_000_000, 5_000_000                 # htar's soft limit (raised with -M) and hard limit
 HTAR_INTERNAL = "HTAR_CF_CHK_"                   # the member htar adds to every archive (an index check file)
+PART_SEP = "__"                                   # in an archive name it stands for "/": mcs_tbpf_sens__heavyrain_10p0.tar holds mcs_tbpf_sens/heavyrain_10p0
+_CHUNK = re.compile(r"__part\d+of\d+$")           # end of the name of a chunk: the files of one directory split over several archives (--split)
 MANIFEST_SUFFIX = ".links.tsv"                   # <dir>.tar + MANIFEST_SUFFIX
 MANIFEST_HEADER = "# e3sm_hpss_manifest v1"
 
@@ -69,9 +71,26 @@ def list_dirs(root: str | Path, model: str, exclude: Sequence[str] = EXCLUDED_DI
     return sorted(names)
 
 
+def archive_name(directory: str) -> str:
+    """Archive name (without ``.tar``) of a directory below the model folder: ``mcs_tbpf`` stays, a sub-directory ``a/b`` (one part of a directory that
+    is split into several archives) becomes ``a__b``."""
+    return directory.strip("/").replace("/", PART_SEP)
+
+
+def archive_dir(name: str) -> str:
+    """The directory below the model folder that an archive name stands for: the reverse of :func:`archive_name` (without a chunk ending
+    ``__partKofN``: all chunks of a directory stand for that directory)."""
+    return _CHUNK.sub("", name).replace(PART_SEP, "/")
+
+
+def is_chunk(name: str) -> bool:
+    """True for the name of a chunk (``<dir>__partKofN``): an archive that holds only some of the files of its directory."""
+    return bool(_CHUNK.search(name))
+
+
 def hpss_tar_path(hpss_dir: str, model: str, name: str) -> str:
-    """HPSS path of the archive of directory ``name``: ``<hpss_dir>/<model>_remap_0.1deg/<name>.tar``."""
-    return f"{hpss_dir.rstrip('/')}/{model_folder(model)}/{name}.tar"
+    """HPSS path of the archive of directory ``name``: ``<hpss_dir>/<model>_remap_0.1deg/<archive_name(name)>.tar``."""
+    return f"{hpss_dir.rstrip('/')}/{model_folder(model)}/{archive_name(name)}.tar"
 
 
 # --------------------------------------------------------------------------------------------
@@ -164,11 +183,12 @@ class ArchivePlan:
     problems: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     skip: str = ""
+    chunk: str = ""                    # "__partKofN" for one chunk of a directory (see split_plan), else empty
 
     @property
     def tar_name(self) -> str:
-        """File name of the archive: ``<dir>.tar``."""
-        return f"{self.name}.tar"
+        """File name of the archive: ``<dir>.tar`` (``a__b.tar`` for the sub-directory ``a/b``)."""
+        return f"{archive_name(self.name)}{self.chunk}.tar"
 
     @property
     def manifest_path(self) -> str:
@@ -194,7 +214,29 @@ def plan_archive(root: str | Path, model: str, name: str, hpss_dir: str, *, min_
     scan = scan_directory(base, name)
     plan = ArchivePlan(model, name, base, hpss_tar_path(hpss_dir, model, name), scan.members, scan.links, scan.empty_dirs, scan.bytes,
                        problems=list(scan.problems), warnings=list(scan.warnings))
+    # a directory name with "__" would be read back as two directories by the restore
+    if PART_SEP in name:
+        plan.problems.append(f"{name!r} contains {PART_SEP!r}, which stands for '/' in archive names")
     return judge_plan(plan, scan.newest, min_age_min, now)
+
+
+def split_plan(plan: ArchivePlan, n: int) -> list[ArchivePlan]:
+    """Split the files of one archive over ``n`` archives of consecutive members (about equal numbers), named ``<dir>__partKofN.tar``.
+
+    Inputs: ``plan``; ``n`` the number of chunks (1 or less, or fewer members than ``n``: the plan is returned unchanged). Output: the list of plans.
+    The links and empty directories of the manifest go with the first chunk. The size of a chunk is the sum of its files on disk."""
+    if n <= 1 or len(plan.members) < n:
+        return [plan]
+    out = []
+    # consecutive slices of the member list; the bounds are rounded so that the sizes differ by at most one file
+    for k in range(n):
+        members = plan.members[len(plan.members) * k // n:len(plan.members) * (k + 1) // n]
+        chunk = f"__part{k + 1}of{n}"
+        out.append(ArchivePlan(plan.model, plan.name, plan.base, f"{plan.hpss_path[:-len('.tar')]}{chunk}.tar", members,
+                               plan.links if k == 0 else [], plan.empty_dirs if k == 0 else [],
+                               sum(os.path.getsize(plan.base / m) for m in members), plan.newest_age_min, list(plan.problems),
+                               [w for w in plan.warnings if "bundle" not in w], plan.skip, chunk))
+    return out
 
 
 def judge_plan(plan: ArchivePlan, newest: float, min_age_min: float, now: float) -> ArchivePlan:
@@ -314,11 +356,13 @@ def apply_manifest(manifest: Manifest, dest_base: str | Path, prefixes: Sequence
 # --------------------------------------------------------------------------------------------
 # hsi / htar: command lines and output parsers
 # --------------------------------------------------------------------------------------------
-def htar_create_cmd(tar: str, listfile: str, n_members: int, crc: bool = True) -> list[str]:
+def htar_create_cmd(tar: str, listfile: str, n_members: int, crc: bool = True, threads: Optional[int] = None) -> list[str]:
     """``htar`` command that writes ``tar`` in HPSS from the relative paths in ``listfile`` (run it in the model folder).
 
-    ``-Hcrc`` stores CRCs in the index (default on), ``-M`` raises the member limit above the number of files plus htar's own member."""
-    return ["htar", "-c", "-V", "-f", tar, "-Hcrc" if crc else "-Hnocrc", "-M", str(max(n_members + 1, MEMBERS_DEFAULT)), "-L", listfile]
+    ``-Hcrc`` stores CRCs in the index (default on), ``-M`` raises the member limit above the number of files plus htar's own member, ``threads``
+    (default None = htar's own, up to 15) is ``-T``, the number of threads that read the local files (1 avoided an ``I/O error 14`` of htar)."""
+    cmd = ["htar", "-c", "-V", "-f", tar, "-Hcrc" if crc else "-Hnocrc", "-M", str(max(n_members + 1, MEMBERS_DEFAULT)), "-L", listfile]
+    return cmd + (["-T", str(threads)] if threads else [])
 
 
 def htar_verify_cmd(tar: str) -> list[str]:

@@ -74,6 +74,7 @@ class Job:
     skipped: list[str]
     expected: dict[str, int]
     manifest: H.Manifest
+    by_file: bool = False                    # a chunk (<dir>__partKofN) shares its folders with the other chunks: its files are checked one by one
 
 
 def select_archives(args: argparse.Namespace) -> list[H.ArchiveInfo]:
@@ -83,10 +84,13 @@ def select_archives(args: argparse.Namespace) -> list[H.ArchiveInfo]:
         have = H.list_archives(args.hpss_dir, model)
         if args.dirs:
             names = {a.name for a in have}
-            missing = [d for d in args.dirs if d not in names]
+            # a directory selects its archive, or all the archives of its parts (<dir>__<sub>) if it was split; "a/b" and "a__b" both name one part
+            chosen = {d: [n for n in names if n == H.archive_name(d) or n.startswith(H.archive_name(d) + H.PART_SEP)] for d in args.dirs}
+            missing = [d for d, found in chosen.items() if not found]
             if missing and len(args.models) == 1:
                 raise H.HpssError(f"nothing in HPSS for {missing} in {H.model_folder(model)}; archived: {sorted(names)}")
-            out += [a for a in have if a.name in args.dirs]
+            wanted = {n for found in chosen.values() for n in found}
+            out += [a for a in have if a.name in wanted]
         else:
             out += have
     return out
@@ -101,15 +105,23 @@ def make_job(info: H.ArchiveInfo, args: argparse.Namespace, dest_base: Path, wor
     if rc != 0:
         raise H.HpssError(f"cannot list {info.path} (htar -t exited {rc}): {out.strip()[-200:]}")
     members = H.parse_htar_list(out)
-    # An archive normally holds <name>/... . An archive of selected sub-folders (<name> = mcs_tbpf_hr2p0_mcstracking_1deg, written by
+    # the directory the archive name stands for (<dir>, or <dir>/<sub> for the part <dir>__<sub>.tar)
+    root = H.archive_dir(info.name)
+    # An archive normally holds <root>/... . An archive of selected sub-folders (<name> = mcs_tbpf_hr2p0_mcstracking_1deg, written by
     # hpss_e3sm_backup_1deg.py) keeps its members below another directory, which may exist in --dest already: its restore units are the
     # folders that hold the files, not <name>
-    own_folder = all(m.startswith(info.name + "/") for m in members)
-    # The requested paths that belong to this archive (by the first component, or for sub-folder archives by the members below the path)
+    own_folder = all(m.startswith(root + "/") for m in members)
+    # The requested paths that belong to this archive (at or below its directory, or above it: then all of it; for sub-folder archives by the
+    # members below the path)
     if own_folder:
-        mine = [p for p in args.paths if p.strip("/").split("/")[0] == info.name]
+        asked = [p.strip("/") for p in args.paths]
+        mine = list(dict.fromkeys(root if root.startswith(p + "/") else p for p in asked if p == root or p.startswith(root + "/") or root.startswith(p + "/")))
     else:
         mine = [p for p in args.paths if any(m == p.strip("/") or m.startswith(p.strip("/") + "/") for m in members)]
+    # a chunk holds only some files of its directory: keep the paths that it really has members for
+    chunk = H.is_chunk(info.name)
+    if chunk:
+        mine = [p for p in mine if any(m == p.strip("/") or m.startswith(p.strip("/") + "/") for m in members)]
     if args.paths and not mine:
         return None
     plan = H.plan_extract(info, members, mine)
@@ -121,19 +133,22 @@ def make_job(info: H.ArchiveInfo, args: argparse.Namespace, dest_base: Path, wor
         if not own_folder:
             key = m.rsplit("/", 1)[0]
         elif mine:
-            key = next((p.strip("/") for p in mine if m == p.strip("/") or m.startswith(p.strip("/") + "/")), info.name)
+            key = next((p.strip("/") for p in mine if m == p.strip("/") or m.startswith(p.strip("/") + "/")), root)
         else:
-            key = info.name
+            key = root
         expected[key] = expected.get(key, 0) + 1
-    # What already exists in the destination is left alone
+    # What already exists in the destination is left alone. A chunk is left alone only when every file wanted from it is there (its folder also
+    # receives the files of the other chunks)
     skipped = []
-    if not args.overwrite:
+    if chunk and not args.overwrite and all((dest_base / m).is_file() for m in plan.files):
+        skipped, expected, plan = [info.name], {}, H.ExtractPlan(info, [], [], whole=False)
+    elif not chunk and not args.overwrite:
         for key in list(expected):
             target = dest_base / key
             if target.is_dir() and any(target.iterdir()) or (target.is_file()):
                 skipped.append(key)
         if skipped:
-            units = (mine or [info.name]) if own_folder else list(expected)
+            units = (mine or [root]) if own_folder else list(expected)
             keep = [p for p in units if p.strip("/") not in skipped]
             for key in skipped:
                 expected.pop(key, None)
@@ -143,7 +158,7 @@ def make_job(info: H.ArchiveInfo, args: argparse.Namespace, dest_base: Path, wor
         local = work / f"{info.model}_{info.name}.tar{H.MANIFEST_SUFFIX}"
         H.hsi_get(f"{info.path}{H.MANIFEST_SUFFIX}", local)
         manifest = H.parse_manifest(local.read_text())
-    return Job(plan, skipped, expected, manifest)
+    return Job(plan, skipped, expected, manifest, chunk)
 
 
 def extract(job: Job, dest_base: Path, work: Path, args: argparse.Namespace) -> tuple[str, float, str]:
@@ -161,7 +176,11 @@ def extract(job: Job, dest_base: Path, work: Path, args: argparse.Namespace) -> 
         return "failed", time.time() - t0, f"htar -x exited {rc}; see {log_path}"
     # Files per requested path against the member list
     bad = []
-    for key, n in job.expected.items():
+    if job.by_file:
+        missing = [m for m in job.plan.files if not (dest_base / m).is_file()]
+        if missing:
+            bad.append(f"{len(missing)} of {len(job.plan.files)} files of the chunk are missing, e.g. {missing[0]}")
+    for key, n in ({} if job.by_file else job.expected).items():
         target = dest_base / key
         have = 1 if target.is_file() else sum(len(files) for _, _, files in os.walk(target))
         if have < n:

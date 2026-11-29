@@ -46,9 +46,18 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--root", default=H.DEFAULT_ROOT, help="data root with <model>_remap_0.1deg (default %(default)s)")
     ap.add_argument("--models", nargs="+", choices=H.MODELS, default=list(H.MODELS), help="models (default both)")
     ap.add_argument("--dirs", nargs="+", metavar="NAME",
-                    help=f"directories below <root>/<model>_remap_0.1deg (default: all except {', '.join(H.EXCLUDED_DIRS)}; naming one here includes it)")
+                    help=f"directories below <root>/<model>_remap_0.1deg (default: all except {', '.join(H.EXCLUDED_DIRS)}; naming one here includes it); "
+                         "a sub-directory a/b makes its own archive a__b.tar (to split a large directory)")
     ap.add_argument("--hpss-dir", default=H.DEFAULT_HPSS_DIR, help="HPSS parent folder, must exist; <model>_remap_0.1deg below it is created (default %(default)s)")
     ap.add_argument("--workers", type=int, default=3, help="archives written at the same time (default 3; HPSS allows 15 sessions)")
+    ap.add_argument("--htar-threads", type=int, metavar="N",
+                    help="threads htar uses to read the local files (htar -T; default: htar's own). 1 if htar stops with 'I/O error 14' on a file that reads fine")
+    ap.add_argument("--split", type=int, default=1, metavar="N",
+                    help="write the files of each directory into N archives <dir>__partKofN.tar of consecutive files (for a directory that htar cannot "
+                         "write as one archive; give the same N again to continue a run)")
+    ap.add_argument("--only-chunks", type=int, nargs="+", metavar="K",
+                    help="with --split N: write only these chunks (1 to N). The files of chunk K of M are those of chunks (K-1)*N/M+1 .. K*N/M of N "
+                         "when M divides N, so a chunk that failed can be written again as smaller ones")
     ap.add_argument("--no-crc", action="store_true", help="no CRCs in the index and no verification afterwards (faster, not recommended)")
     ap.add_argument("--verify-existing", action="store_true",
                     help="also check archives that are in HPSS already against their CRCs (reads them back; use it after a verification failed)")
@@ -80,11 +89,11 @@ def _manifest_in_hpss(plan: H.ArchivePlan, work: Path) -> None:
     H.hsi_put(local, plan.manifest_path)
 
 
-def write_archive(plan: H.ArchivePlan, work: Path, crc: bool = True, verify_existing: bool = False) -> Result:
+def write_archive(plan: H.ArchivePlan, work: Path, crc: bool = True, verify_existing: bool = False, threads: int | None = None) -> Result:
     """Write one archive: skip it if it exists, else ``htar -c`` from the model folder, verify against the CRCs, check the index, copy the manifest.
 
     Inputs: the plan; ``work`` the folder for list files and logs; ``crc`` (default True) CRCs and verification; ``verify_existing`` (default False)
-    also verify an archive that is already in HPSS. Output: a :class:`Result`; never raises for a failed htar (the status says so and the log file
+    also verify an archive that is already in HPSS; ``threads`` (default None = htar's own) htar's number of local file reader threads. Output: a :class:`Result`; never raises for a failed htar (the status says so and the log file
     holds htar's output)."""
     t0 = time.time()
     tag = f"{plan.model}_{plan.tar_name}"
@@ -117,7 +126,7 @@ def write_archive(plan: H.ArchivePlan, work: Path, crc: bool = True, verify_exis
     listfile = work / "lists" / f"{tag}.list"
     listfile.parent.mkdir(parents=True, exist_ok=True)
     listfile.write_text("\n".join(plan.members) + "\n")
-    rc, out = H.run_tool(H.htar_create_cmd(plan.hpss_path, str(listfile), len(plan.members), crc), cwd=plan.base, log_path=work / "logs" / f"{tag}.create.log")
+    rc, out = H.run_tool(H.htar_create_cmd(plan.hpss_path, str(listfile), len(plan.members), crc, threads), cwd=plan.base, log_path=work / "logs" / f"{tag}.create.log")
     if rc != 0 or "HTAR FAILED" in out:
         return Result(plan, "failed", time.time() - t0, f"htar -c exited {rc}; see {work / 'logs' / (tag + '.create.log')}")
     status = "written"
@@ -174,6 +183,12 @@ def main(argv: list[str] | None = None) -> int:
             raise H.HpssError("no directory to archive")
         with ThreadPoolExecutor(max_workers=8) as ex:
             plans = list(ex.map(lambda j: H.plan_archive(root, j[0], j[1], args.hpss_dir, min_age_min=args.min_age_min), jobs))
+        if args.only_chunks and (args.split < 2 or not all(1 <= k <= args.split for k in args.only_chunks)):
+            raise H.HpssError("--only-chunks needs --split N and chunk numbers from 1 to N")
+        if args.split > 1:
+            plans = [chunk for p in plans for chunk in H.split_plan(p, args.split)]
+            if args.only_chunks:
+                plans = [p for p in plans if any(p.chunk == f"__part{k}of{args.split}" for k in args.only_chunks)]
     except H.HpssError as exc:
         raise SystemExit(f"error: {exc}") from None
     # The plan table
@@ -202,7 +217,7 @@ def main(argv: list[str] | None = None) -> int:
     results = []
     # Loop over the archives, `workers` at a time: one line per finished archive
     with ThreadPoolExecutor(max_workers=workers) as ex:
-        for r in ex.map(lambda p: write_archive(p, work, not args.no_crc, args.verify_existing), plans):
+        for r in ex.map(lambda p: write_archive(p, work, not args.no_crc, args.verify_existing, args.htar_threads), plans):
             results.append(r)
             print(f"{r.status:10s} {r.plan.model + '/' + r.plan.tar_name:40s} {r.seconds:7.0f} s  {r.message}", flush=True)
     # The CSV report of the run

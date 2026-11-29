@@ -63,7 +63,7 @@ while i < len(args):
     a = args[i]
     if a in ("-c", "-x", "-t", "-K"): mode = a[1]
     elif a == "-f": tar = args[i + 1]; i += 1
-    elif a == "-M": i += 1
+    elif a in ("-M", "-T"): i += 1
     elif a == "-L": lst = args[i + 1]; i += 1
     elif a.startswith("-H") or a in ("-V", "-p", "-v"): pass
     else: members.append(a)
@@ -525,3 +525,105 @@ def test_1deg_restore_a_sub_path_and_a_short_count_fails(source, tape, tmp_path,
     monkeypatch.setenv("FAKE_HTAR_FAIL", "extract")                           # one file too few arrives
     assert restore(source, "--models", "ne120", "--dirs", ONE_DEG, "--dest", str(tmp_path / "d2")) == 1
     assert "too few files" in capsys.readouterr().out
+
+
+# ------------------------------------------------------------------------------------------------ a directory split into one archive per sub-directory
+def test_split_directory_makes_one_archive_per_part_and_restores_them(source, tape, tmp_path, capsys):
+    parts = ["mcs_tbpf/2009", "mcs_tbpf/2010"]
+    assert backup(source, "--models", "ne120", "--dirs", *parts, "--run") == 0, capsys.readouterr().out
+    folder = tape.path(f"{HPSS_DIR}/ne120_remap_0.1deg")
+    assert sorted(p.name for p in folder.glob("*.tar")) == ["mcs_tbpf__2009.tar", "mcs_tbpf__2010.tar"]
+    # every part holds its own files only, with the paths below the model folder, and has its own manifest
+    for call, year in zip(sorted(tape.calls("c"), key=lambda c: c["tar"]), ("2009", "2010")):
+        assert call["list"] and all(m.startswith(f"mcs_tbpf/{year}/") for m in call["list"])
+        assert (folder / f"mcs_tbpf__{year}.tar.links.tsv").exists()
+    # naming the split directory restores all its parts: files, links and the empty folder as in the source
+    dest = tmp_path / "dest"
+    capsys.readouterr()
+    assert restore(source, "--models", "ne120", "--dirs", "mcs_tbpf", "--dest", str(dest)) == 0, capsys.readouterr().out
+    assert tree(dest / "ne120_remap_0.1deg" / "mcs_tbpf") == tree(source / "ne120_remap_0.1deg" / "mcs_tbpf")
+    # again: nothing is extracted
+    n = len(tape.calls("x"))
+    assert restore(source, "--models", "ne120", "--dirs", "mcs_tbpf", "--dest", str(dest)) == 0 and len(tape.calls("x")) == n
+
+
+def test_split_directory_restore_of_one_part_and_of_paths(source, tape, tmp_path, capsys):
+    assert backup(source, "--models", "ne120", "--dirs", "mcs_tbpf/2009", "mcs_tbpf/2010", "--run") == 0
+    # one part, named either way
+    for i, name in enumerate(("mcs_tbpf/2010", "mcs_tbpf__2010")):
+        dest = tmp_path / f"one{i}"
+        assert restore(source, "--models", "ne120", "--dirs", name, "--dest", str(dest)) == 0, capsys.readouterr().out
+        assert sorted(p.name for p in (dest / "ne120_remap_0.1deg" / "mcs_tbpf").iterdir()) == ["2010"]
+    # a path inside a part takes only that part, a path above the parts takes both
+    dest = tmp_path / "sub"
+    assert restore(source, "--models", "ne120", "--path", "mcs_tbpf/2010/stats", "--dest", str(dest)) == 0
+    assert [k for k, v in tree(dest / "ne120_remap_0.1deg").items() if v[0] == "file"] == ["mcs_tbpf/2010/stats/monthly/mcs_rainmap_201001.nc"]
+    assert tape.calls("x")[-1]["members"] == ["mcs_tbpf/2010/stats/"]
+    dest = tmp_path / "above"
+    assert restore(source, "--models", "ne120", "--path", "mcs_tbpf", "--dest", str(dest)) == 0
+    assert tree(dest / "ne120_remap_0.1deg" / "mcs_tbpf") == tree(source / "ne120_remap_0.1deg" / "mcs_tbpf")
+
+
+def test_a_directory_name_with_the_part_separator_is_refused(source, tape, capsys):
+    make_file(source / "ne120_remap_0.1deg" / "odd__name" / "a.nc", "x")
+    assert backup(source, "--models", "ne120", "--dirs", "odd__name", "--run") == 1
+    assert "stands for" in capsys.readouterr().out and not tape.calls("c")
+
+
+def test_htar_threads_is_passed_to_htar_only_when_asked(source, tape):
+    assert backup(source, "--models", "ne120", "--dirs", "olr_pcp", "--run") == 0
+    assert "-T" not in tape.calls("c")[-1]["argv"]
+    assert backup(source, "--models", "ne120", "--dirs", "mcs_tbpf", "--run", "--htar-threads", "1") == 0
+    argv = tape.calls("c")[-1]["argv"]
+    assert argv[argv.index("-T") + 1] == "1"
+
+
+# ------------------------------------------------------------------------------------------------ one directory split into chunks of consecutive files
+def test_split_chunks_hold_all_files_once_and_restore_even_one_after_the_other(source, tape, tmp_path, capsys):
+    base = source / "ne120_remap_0.1deg"
+    assert backup(source, "--models", "ne120", "--dirs", "mcs_tbpf/2009", "--split", "3", "--run") == 0, capsys.readouterr().out
+    creates = sorted(tape.calls("c"), key=lambda c: c["tar"])
+    assert [c["tar"].rsplit("/", 1)[1] for c in creates] == [f"mcs_tbpf__2009__part{k}of3.tar" for k in (1, 2, 3)]
+    members = [m for c in creates for m in c["list"]]
+    assert sorted(members) == sorted(str(p.relative_to(base)) for p in (base / "mcs_tbpf" / "2009").rglob("*") if p.is_file() and not p.is_symlink())
+    assert len(members) == len(set(members)) and max(len(c["list"]) for c in creates) - min(len(c["list"]) for c in creates) <= 1
+    # naming the directory restores all chunks: files, the link and the empty folder
+    dest = tmp_path / "all"
+    capsys.readouterr()
+    assert restore(source, "--models", "ne120", "--dirs", "mcs_tbpf/2009", "--dest", str(dest)) == 0, capsys.readouterr().out
+    assert tree(dest / "ne120_remap_0.1deg" / "mcs_tbpf" / "2009") == tree(base / "mcs_tbpf" / "2009")
+    # one chunk first, then the others in a later run: the shared folders must not make them look restored
+    dest = tmp_path / "steps"
+    for k in (2, 1, 3):
+        assert restore(source, "--models", "ne120", "--dirs", f"mcs_tbpf__2009__part{k}of3", "--dest", str(dest)) == 0, capsys.readouterr().out
+    assert tree(dest / "ne120_remap_0.1deg" / "mcs_tbpf" / "2009") == tree(base / "mcs_tbpf" / "2009")
+    n = len(tape.calls("x"))
+    assert restore(source, "--models", "ne120", "--dirs", "mcs_tbpf/2009", "--dest", str(dest)) == 0 and len(tape.calls("x")) == n
+    # one file lies in one chunk only: the others are passed over without an error
+    dest = tmp_path / "file"
+    one = creates[2]["list"][0]
+    assert restore(source, "--models", "ne120", "--path", one, "--dest", str(dest)) == 0, capsys.readouterr().out
+    assert [k for k, v in tree(dest / "ne120_remap_0.1deg").items() if v[0] == "file"] == [one]
+
+
+def test_a_chunk_with_a_missing_file_after_extraction_fails(source, tape, tmp_path, capsys, monkeypatch):
+    assert backup(source, "--models", "ne120", "--dirs", "mcs_tbpf/2009", "--split", "2", "--run") == 0
+    monkeypatch.setenv("FAKE_HTAR_FAIL", "extract")
+    capsys.readouterr()
+    assert restore(source, "--models", "ne120", "--dirs", "mcs_tbpf/2009", "--dest", str(tmp_path / "d")) == 1
+    assert "files of the chunk are missing" in capsys.readouterr().out
+
+
+def test_only_chunks_writes_the_missing_files_of_a_coarser_split_exactly(source, tape, tmp_path, capsys):
+    base = source / "ne120_remap_0.1deg"
+    for k in range(13):                                                      # an odd number of files, so the bounds must be rounded alike
+        make_file(base / "many" / f"f{k:02d}.nc", f"file {k}")
+    assert backup(source, "--models", "ne120", "--dirs", "many", "--split", "2", "--only-chunks", "2", "--run") == 0
+    assert backup(source, "--models", "ne120", "--dirs", "many", "--split", "4", "--only-chunks", "1", "2", "--run") == 0
+    lists = [c["list"] for c in tape.calls("c")]
+    assert len(lists) == 3 and sorted(sum(lists, [])) == [f"many/f{k:02d}.nc" for k in range(13)]      # every file once
+    dest = tmp_path / "dest"
+    assert restore(source, "--models", "ne120", "--dirs", "many", "--dest", str(dest)) == 0, capsys.readouterr().out
+    assert tree(dest / "ne120_remap_0.1deg" / "many") == tree(base / "many")
+    with pytest.raises(SystemExit, match="only-chunks needs"):
+        backup(source, "--models", "ne120", "--dirs", "many", "--only-chunks", "1")
