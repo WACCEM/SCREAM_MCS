@@ -31,7 +31,7 @@ All data sets are tracked on a 0.1 x 0.1 degree lat-lon grid with hourly Tb and 
 |---|---|---|---|
 | `obs` | `/pscratch/sd/w/wcmca1/GPM/IR_IMERG_Combined_V07B/<year>/` | `/global/cfs/cdirs/wcm_shr/gsharing/MCS_Global/V3/MCSMIP/config_mcs_tbpf_imergv7_mcsmip.yml` (published with the data; saved with the 2024 dates) | old workflow; the commit is not recorded in this repository |
 | `scream3_ctl` | `/global/cfs/cdirs/e3smdata/simulations/scream-decadal/MCS/input4tracking/ne1024/` | `tracking/obs_scream_decadal/as_run/config_mcs_tbpf_SCREAM_decadal_<year>.yml` | `runscripts/run_mcs_tbpf_mcsmip.py` of the working copy of PyFLEXTRKR-dev (no pinned commit); logs of 2026-06-07 and 06-08 |
-| `scream3_tune` | `/pscratch/sd/w/wcmca1/SCREAMv1-cess2/healpix/SCREAMv1_1H_zoom9_20190801_20210306.zarr` (HEALPix catalog `scream_cess2` of `hackathon/catalog/NERSC/main.yaml`, zoom 9, 1H; the scratch metadata were purged). **Complete CFS copy:** `/global/cfs/cdirs/wcm_shr/SCREAMv1-cess2/SCREAMv1_1H_zoom9_20190801_20210306.zarr` (section 7) | pixel files: `tracking/scream_cess2/config_mcs_tbpf_SCREAMv1-Cess2.yml`; statistics: `..._rows.yml` | pixel files: `run_mcs_tbpf_mcsmip.py` (environment `pyflex-dev`); statistics re-run of 2026-11-16: `run_mcs_tbpf_unified.py` of the pinned worktree `tbpf_code_a4b8ad8` |
+| `scream3_tune` | `/pscratch/sd/w/wcmca1/SCREAMv1-cess2/healpix/SCREAMv1_1H_zoom9_20190801_20210306.zarr` (HEALPix catalog `scream_cess2` of `hackathon/catalog/NERSC/main.yaml`, zoom 9, 1H). **A complete copy of the store is on CFS:** `/global/cfs/cdirs/wcm_shr/SCREAMv1-cess2/SCREAMv1_1H_zoom9_20190801_20210306.zarr` (section 7) | pixel files: `tracking/scream_cess2/config_mcs_tbpf_SCREAMv1-Cess2.yml`; statistics: `..._rows.yml` | pixel files: `run_mcs_tbpf_mcsmip.py` (environment `pyflex-dev`); statistics re-run of 2026-11-16: `run_mcs_tbpf_unified.py` of the pinned worktree `tbpf_code_a4b8ad8` |
 | `scream13_ctl` | `.../input4tracking/ne256/01/` | `.../as_run/config_mcs_tbpf_SCREAM_ne256_ctl_<year>.yml` | as `scream3_ctl`; logs of 2026-06-09 to 06-11 |
 | `scream13_tune` | `.../input4tracking/ne256/03/` | `.../as_run/config_mcs_tbpf_SCREAM_ne256_tune_<year>.yml` | as `scream3_ctl`; logs of 2026-06-11 to 06-13 |
 | `e3sm25` | `/pscratch/sd/f/feng045/E3SM_polun/ne120_remap_0.1deg/olr_pcp/` | `tracking/e3sm/as_run/ne120_hr10/` (idfeature to identifymcs) and `.../ne120_hr2p0/campaign_<year>/` (matchpf onward) | 10 mm/h campaigns: `tbpf_perf_code` (2009; commit 1e7d2c4), `tbpf_code_a4b8ad8` (2010, 2011). 2 mm/h: `tbpf_code_38ae5d1` |
@@ -275,26 +275,37 @@ side belongs to which MCS. The legend covers the lower right corner of the map.
 
 ## 7. Data at risk and open items
 
-### The Cess2 (3-km TUNE) input store: use the CFS copy
+### The Cess2 (3-km TUNE) input store: a copy is on CFS
 
-**CFS copy (complete and verified, 2026-11-25):** `/global/cfs/cdirs/wcm_shr/SCREAMv1-cess2/SCREAMv1_1H_zoom9_20190801_20210306.zarr`: 21,028 inodes (21,006 data files, 15 metadata files, 7 folders), 364.0 GB. All 21,006 data files
-are byte-identical to the scratch original, the 15 metadata files are those of the rebuild (below), and the copy opened through the catalog entry gives the
-same Tb and rain rate as the Cess2 MCS pixel files at all 4,320,000 pixels (largest difference 0) at 7 times from August 2019 to March 2021 (one hour off,
-the Tb pixels do not agree). The folder `wcm_shr/SCREAMv1-cess2` is readable by members of the group `m1867` only. The catalog entry `scream_cess2` of
-`hackathon/catalog/NERSC/main.yaml` **still points to the scratch store**, which cannot be opened.
+| | path | state (2026-11-25) |
+|---|---|---|
+| **copy on CFS** (keep this one) | `/global/cfs/cdirs/wcm_shr/SCREAMv1-cess2/SCREAMv1_1H_zoom9_20190801_20210306.zarr` | complete; readable by the group `m1867` and the owner |
+| scratch store (the catalog entry `scream_cess2` points here) | `/pscratch/sd/w/wcmca1/SCREAMv1-cess2/healpix/SCREAMv1_1H_zoom9_20190801_20210306.zarr` | repaired; **can be purged again** |
+
+Both have 21,028 inodes (21,006 data files, 15 metadata files, 7 folders), 364.0 GB.
+
+**What happened.** The NERSC scratch purge removed the **15 metadata files** of the scratch store (`.zgroup`, `.zattrs`, `.zmetadata`, and `.zarray` +
+`.zattrs` of its 6 arrays) on 2026-09-01 and 09-02 (purge logs in `/pscratch/sd/w/wcmca1/.purge/`; no data chunk is in a purge log of 2026), so it could not
+be opened. The data files were complete (all 21,006 decode to the expected size; the time axis has 13,982 hours from 2019-08-01 00 to 2021-03-06 13 without
+29 February 2020), but all of them were on the purge candidate list of 2026-11-23 (the sibling stores of that folder are damaged too; the long zoom 11
+store is empty). The 15 files were made again by `tracking/scream_cess2/rebuild_zarr_metadata.py` (its docstring says where every item comes from;
+attributes that are not in those sources cannot be recovered, so the text of the originals may differ).
+
+**The CFS copy** was made from the scratch data files and the rebuilt metadata. All 21,006 data files are byte-identical to the scratch ones, and the
+metadata files are the rebuilt ones.
+
+**The scratch store** got the 15 rebuilt files back on 2026-11-25 (no existing file was changed). It opens through the catalog entry `scream_cess2` of
+`hackathon/catalog/NERSC/main.yaml` as it is.
+
+**Checks.** The CFS copy and the repaired scratch store both give the same Tb and rain rate as the Cess2 MCS pixel files at all 4,320,000 pixels (largest
+difference 0) at 7 times from August 2019 to March 2021 (one hour off, the Tb pixels do not agree).
+
+The catalog entry reads the scratch store. If that is purged again, read the CFS copy (point the `urlpath` of the entry to it, or open it directly):
 
 ```bash
 python -c "import xarray as xr; print(xr.open_zarr('/global/cfs/cdirs/wcm_shr/SCREAMv1-cess2/SCREAMv1_1H_zoom9_20190801_20210306.zarr', consolidated=True))"
 python mcs_resolution/tracking/scream_cess2/rebuild_zarr_metadata.py --verify --store /global/cfs/cdirs/wcm_shr/SCREAMv1-cess2/SCREAMv1_1H_zoom9_20190801_20210306.zarr        # compute node
 ```
-
-**The scratch original** (`/pscratch/sd/w/wcmca1/SCREAMv1-cess2/healpix/SCREAMv1_1H_zoom9_20190801_20210306.zarr`) lost its **15 metadata files**
-(`.zgroup`, `.zattrs`, `.zmetadata`, and `.zarray` + `.zattrs` of its 6 arrays) to the NERSC scratch purge on 2026-09-01 and 09-02 (purge logs in
-`/pscratch/sd/w/wcmca1/.purge/`; no data chunk is in a purge log of 2026), so it cannot be opened. Its data are complete: all 21,006 chunk files decode to the
-expected size; the time axis has 13,982 hours from 2019-08-01 00 to 2021-03-06 13 without 29 February 2020. All of them were on the purge candidate list of
-2026-11-23 (the sibling stores of that folder are damaged too; the long zoom 11 store is empty). The 15 files were made again by
-`tracking/scream_cess2/rebuild_zarr_metadata.py` (its docstring says where every item comes from; attributes that are not in those sources cannot be
-recovered, so the text of the originals may differ). Nothing was written into the scratch original.
 
 ### Other data on scratch
 

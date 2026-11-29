@@ -7,6 +7,10 @@ On 2026-09-01 and 09-02 the NERSC scratch purge removed the 15 metadata files of
 .zarray + .zattrs of each of the 6 arrays); the data chunks are still there. This script makes the 15 files again and writes
 them to a folder of your own. It never writes into the store.
 
+A complete copy of the store, with the rebuilt metadata, is on CFS:
+    /global/cfs/cdirs/wcm_shr/SCREAMv1-cess2/SCREAMv1_1H_zoom9_20190801_20210306.zarr
+The scratch store below got the 15 rebuilt files back on 2026-11-25 (copied by hand); it can be purged again.
+
 Where each piece of the metadata comes from:
   shapes, dtypes, chunk shapes, compressor    the 16-byte Blosc header of the data chunks, the decoded `time` and `cell` chunks
                                               (checked against the new metadata below)
