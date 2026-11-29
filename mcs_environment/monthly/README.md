@@ -62,7 +62,7 @@ The monthly maps are archived on CFS in `/global/cfs/cdirs/m1867/zfeng/SCREAM-de
 Every file holds `prw`, `hus850`, `hur500`, `wap500`, `ps` (CMIP names, "What the numbers are" below); `<dataset>/{native,latlon_1deg,climo,_reports}`, file names
 `env_<dataset>_native_<YYYYMM>.nc`, `env_<dataset>_1deg_<YYYYMM>.nc`, `env_<dataset>_1deg_monthly_climo_<YYYYMM>_<YYYYMM>.nc`; `_reports` are the run reports of the steps (CSV). `monthly_env/maps/` holds the
 SCRIP grids and the bilinear weight files (`grid_g1deg.nc`, `grid_era5_025.nc` 96 MB, `map_era5_025_to_g1deg_bilinear.nc` 114 MB, `map_ne120pg2_to_g1deg_bilinear.nc` 45 MB, `map_ne30pg2_to_g1deg_bilinear.nc` 13 MB;
-they are made in seconds by `make_weights.py`). Not copied: the run logs. The notebook `../../Notebooks/plot_global_env_climo_scream_e3sm_obs.ipynb` reads the climatologies of this copy and writes its figures to
+they are made in seconds by `make_weights.py`). Not copied: the run logs. The notebook `../../Notebooks/mcs_resolution/plot_global_env_climo_scream_e3sm_obs.ipynb` reads the climatologies of this copy and writes its figures to
 `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/figures_resolution/env_map/`. The processing root `data_root` of `config/grids.yaml` stays on pscratch (the working copy); after reprocessing copy again with
 `rsync -rt --no-owner --no-group --no-perms --chmod=D2770,F660 --exclude=/logs /pscratch/sd/f/feng045/mcs_env/monthly/ /global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/monthly_env/`.
 The near-storm environment is in `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/mcs_env/` (see `../README.md`).
@@ -128,4 +128,4 @@ file) and `latlon` (regular, any number of files per month); a new layout is one
 `ncotools` (NCO helpers, grids, weights and their checks; `find_tool` / `run_tool` are copied from `e3sm_polun/regrid/remap_e3sm.py`).
 Environment: `/global/common/software/m1867/python/pyflex26.3` (the NCO programs are found in the E3SM-unified folder, `ncotools.DEFAULT_NCO_BIN`).
 
-Maps and bias figures: `../../Notebooks/plot_global_env_climo_scream_e3sm_obs.ipynb` (reads the CFS copy, figures in `figures_resolution/env_map/`; shading with filled contours, `fill_style = 'pcolormesh'` for blocks).
+Maps and bias figures: `../../Notebooks/mcs_resolution/plot_global_env_climo_scream_e3sm_obs.ipynb` (reads the CFS copy, figures in `figures_resolution/env_map/`; shading with filled contours, `fill_style = 'pcolormesh'` for blocks).

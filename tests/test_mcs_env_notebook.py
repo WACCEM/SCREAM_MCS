@@ -1,4 +1,4 @@
-"""Tests of the functions of ``Notebooks/analyze_mcs_env_composites_land_ocean.ipynb`` (robust-MCS selection, loading and matching, composites, figures).
+"""Tests of the functions of ``Notebooks/mcs_resolution/analyze_mcs_env_composites_land_ocean.ipynb`` (robust-MCS selection, loading and matching, composites, figures).
 
 The notebook is self-contained, so the tests run its cells tagged ``functions`` / ``config`` (imports, configuration, function definitions: no cell that reads data)
 and call the functions on small synthetic track and environment tables in which every criterion removes a known track.
@@ -20,7 +20,7 @@ import pytest
 matplotlib.use("Agg")
 
 # The notebook under test (the environment variable lets a mutated copy be tested to check that the tests can fail)
-NOTEBOOK = Path(os.environ.get("MCS_ENV_NOTEBOOK", Path(__file__).resolve().parents[1] / "Notebooks" / "analyze_mcs_env_composites_land_ocean.ipynb"))
+NOTEBOOK = Path(os.environ.get("MCS_ENV_NOTEBOOK", Path(__file__).resolve().parents[1] / "Notebooks" / "mcs_resolution" / "analyze_mcs_env_composites_land_ocean.ipynb"))
 
 
 @pytest.fixture(scope="module")

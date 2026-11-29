@@ -110,9 +110,9 @@ One job per year, 7-13 min each. Every year of both sources passes `check_mcs_en
 on CFS (`config/sources.yaml`). The files extracted on 2026-11-28 name the pscratch copies of these track files in their metadata (the same bytes), so the
 composite notebook sets `tracks_file` for these two sources.
 
-`../Notebooks/compare_mcs_env_gsmap_imerg_2010_2017.ipynb` is the record of why GSMaPv8 was added to the composites: over 2010-2017, with the same selection,
+`../Notebooks/mcs_resolution/compare_mcs_env_gsmap_imerg_2010_2017.ipynb` is the record of why GSMaPv8 was added to the composites: over 2010-2017, with the same selection,
 it is visibly apart from IMERGv7 over ocean (largest gap in omega850, where GSMaPv8 ascends more strongly after initiation) and nearly the same over land.
-Since 2026-11-28 both observations over 2010-2020 are in `../Notebooks/analyze_mcs_env_composites_land_ocean.ipynb` (only IMERGv7 is shaded). Checked:
+Since 2026-11-28 both observations over 2010-2020 are in `../Notebooks/mcs_resolution/analyze_mcs_env_composites_land_ocean.ipynb` (only IMERGv7 is shaded). Checked:
 the simulation composites and robust-track lists are identical to those with ERA5 (OBS) 2007-2017 before, and restricted to 2010-2017 the new files give
 exactly the IMERGv7 and GSMaPv8 composites of the comparison notebook.
 
@@ -167,7 +167,7 @@ success), and the parent assembles the year into one file. Rows without a snapsh
 
 ## Composites by land / ocean with the robust-MCS selection (notebook)
 
-`../Notebooks/analyze_mcs_env_composites_land_ocean.ipynb` joins the track statistics (`mcs_tracks_final_combined_*.parquet`) with these environment files, selects the **robust MCS tracks**
+`../Notebooks/mcs_resolution/analyze_mcs_env_composites_land_ocean.ipynb` joins the track statistics (`mcs_tracks_final_combined_*.parquet`) with these environment files, selects the **robust MCS tracks**
 of Paccini et al. (2026) **inside the notebook**, splits them into ocean and land tracks with `pf_landfrac` (the convention of `plot_tropical_mcs_trackstats_all_sources.ipynb`: ocean = lifetime maximum
 < 0.1, land = lifetime minimum > 0.9) and makes the distributions at initiation (her Fig. 4) and the median evolution -24 ... +24 h with the ERA5 interquartile range (her Fig. 5), plus the mean evolution of
 `analyze_envvars_evolution.ipynb`. Only the *Configuration* cell is edited (files of the sources, circle diameter = 400 km = 200-km radius, filter parameters); the track file is taken from the metadata of the environment file, or from `tracks_file` of the configuration (set for the two observations of 2010-2020). Since 2026-11-23 the notebook reads the CFS copy `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/mcs_env/<source>/` and writes figures, composite tables and the robust track lists to `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/figures_resolution/mcs_env/` (the earlier outputs are in `$SCRATCH/mcs_env/figures/`); the plots have a dotted grid above the shaded band. Run it on a compute node (`jupyter nbconvert --execute`, kernel `pyflex26_3`, one minute).
@@ -213,5 +213,5 @@ The monthly maps (`monthly/`) are in `/global/cfs/cdirs/m1867/zfeng/SCREAM-decad
 ## Monthly-mean environment maps (1 degree)
 
 `monthly/` makes the map companion of this product: monthly-mean `prw`, `hus850`, `hur500`, `wap500` (CMIP names) of ERA5 and the SCREAM / E3SM runs on a global
-1 degree grid, 12-month climatologies, and the notebook `../Notebooks/plot_global_env_climo_scream_e3sm_obs.ipynb` (ERA5 and model-minus-ERA5 maps, 60S-60N). One
+1 degree grid, 12-month climatologies, and the notebook `../Notebooks/mcs_resolution/plot_global_env_climo_scream_e3sm_obs.ipynb` (ERA5 and model-minus-ERA5 maps, 60S-60N). One
 config file per dataset, shared code in `monthly/envmonthly/`; see `monthly/README.md`.

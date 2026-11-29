@@ -1,4 +1,4 @@
-"""Tests of the functions of ``Notebooks/plot_global_env_climo_scream_e3sm_obs.ipynb``: the ERA5 interannual band of the zonal mean and the two fill styles of the maps.
+"""Tests of the functions of ``Notebooks/mcs_resolution/plot_global_env_climo_scream_e3sm_obs.ipynb``: the ERA5 interannual band of the zonal mean and the two fill styles of the maps.
 
 The notebook is self-contained, so the tests run its cells tagged ``functions`` / ``config`` (imports, configuration, function definitions: no cell that reads data)
 and call the functions on small synthetic fields in which the answer is recomputed with plain numpy.
@@ -18,7 +18,7 @@ import xarray as xr
 matplotlib.use("Agg")
 
 # The notebook under test (the environment variable lets a mutated copy be tested to check that the tests can fail)
-NOTEBOOK = Path(os.environ.get("ENV_NOTEBOOK", Path(__file__).resolve().parents[1] / "Notebooks" / "plot_global_env_climo_scream_e3sm_obs.ipynb"))
+NOTEBOOK = Path(os.environ.get("ENV_NOTEBOOK", Path(__file__).resolve().parents[1] / "Notebooks" / "mcs_resolution" / "plot_global_env_climo_scream_e3sm_obs.ipynb"))
 # The 1 degree grid of the monthly files
 LAT = np.arange(-89.5, 90.0, 1.0)
 LON = np.arange(-179.5, 180.0, 1.0)

@@ -1,7 +1,7 @@
 # MCS resolution-sensitivity study: SCREAM 3 km and 13 km, E3SM 25 km and 100 km, and the IMERGv7 and GSMaPv8 observations
 
 This folder holds the **setup of the MCS tracking** of all data sets of the study ([tracking/](tracking)) and the **Sahel MCS animations**
-([animation/](animation)). This page also lists where everything else of the study is. State of the files described here: 2026-11-28.
+([animation/](animation)). This page also lists where everything else of the study is. State of the files described here: 2026-11-29.
 
 Contents: [Data sets](#1-data-sets) · [Which files made and describe each data set](#2-config-code-and-statistics-of-each-data-set) ·
 [Differences between the data sets](#3-differences-between-the-data-sets) · [Inventory of scripts and folders](#4-inventory-of-scripts-and-folders) ·
@@ -9,7 +9,7 @@ Contents: [Data sets](#1-data-sets) · [Which files made and describe each data 
 
 ## 1. Data sets
 
-The key is the one used in `Notebooks/plot_tropical_mcs_trackstats_all_sources.ipynb` and in the animation tools.
+The key is the one used in `Notebooks/mcs_resolution/plot_tropical_mcs_trackstats_all_sources.ipynb` and in the animation tools.
 
 | key | label | model / data | tracked period | years in the analysis files |
 |---|---|---|---|---|
@@ -93,7 +93,7 @@ Compared with one config per data set. The same in all: `cloudtb_core/cold/warm`
 
 * **GSMaPv8** (`gsmap`) has the settings of the column OBS (V3); only the precipitation input differs ([tracking/gsmap](tracking/gsmap/README.md)).
 * **E3SM threshold.** `heavy_rainrate_thresh` is 2.0 mm/h for E3SM and 10 mm/h for OBS and SCREAM: at 10 mm/h the coarse E3SM runs have very few MCSs
-  (sensitivity tests: Step 2e of the [main README](../README.md), `Notebooks/plot_mcs_heavyrain_sensitivity_e3sm.ipynb`). The 10 mm/h E3SM outputs
+  (sensitivity tests: Step 2e of the [main README](../README.md), `Notebooks/mcs_resolution/plot_mcs_heavyrain_sensitivity_e3sm.ipynb`). The 10 mm/h E3SM outputs
   (`mcs_tbpf/`) still exist next to the 2 mm/h ones (`mcs_tbpf_hr2p0/`). The notebooks use 2 mm/h.
 * **Calendar.** The model runs have no 29 February. E3SM 2012, 2016 and 2020 were tracked with `calendar: noleap`, without which tracks are cut at 1 March.
   The SCREAM decadal runs used the old workflow, which has no such key; whether their tracks are cut at 1 March of 1996, 2000 and 2004 has not been checked.
@@ -146,7 +146,10 @@ The SCREAM decadal input files (remapped to 0.1 degree) were made by Hsi-Yen Ma 
 | `mcs_environment/` | environment along MCS tracks, and `monthly/` 1 degree monthly environment fields ([README](../mcs_environment/README.md)) |
 | `scripts/cess2_cfs_swap_wcmca1.sh`, `scripts/strip_scream_extra_variables.py` | CFS file handling |
 
-### Key notebooks (`Notebooks/`)
+### Key notebooks (`Notebooks/mcs_resolution/`)
+
+The notebooks of this study were moved from `Notebooks/` into this sub-folder on 2026-11-29. They read their data by absolute paths. Older documents
+(`docs/PLAN_*.md`, `HANDOFF_*.md`) give the old notebook paths.
 
 | notebook | shows | main input |
 |---|---|---|
@@ -154,6 +157,7 @@ The SCREAM decadal input files (remapped to 0.1 degree) were made by Hsi-Yen Ma 
 | `plot_global_mcs_climo_rainmap_scream_e3sm_obs.ipynb` | total precipitation, MCS cloud frequency, precipitation and precipitation fraction maps | monthly rain-map climatologies |
 | `plot_mcs_heavyrain_sensitivity_e3sm.ipynb` | E3SM `heavy_rainrate_thresh` sensitivity | `mcs_tbpf_sens` runs (made by `gen_heavyrain_sensitivity.py`) |
 | `plot_tropical_rainrate_pdf_all_sources.ipynb` | rain-rate distributions | output of `rainrate_hist/` (`SCREAM-decadal/mcs_rainhist`) |
+| `explore_rainrate_hist_bins.ipynb` | record of the choice of the rain-rate bin widths at 1 degree (written by `rainrate_hist/checks/build_bin_notebook.py`) | one year of IMERG and 100-km E3SM files on pscratch ([rainrate_hist](../rainrate_hist/README.md)) |
 | `plot_global_env_climo_scream_e3sm_obs.ipynb` | environment climatology maps | output of `mcs_environment/monthly` (`SCREAM-decadal/monthly_env`) |
 | `analyze_mcs_env_composites_land_ocean.ipynb` | environment along the MCS life cycle, ocean and land | output of `mcs_environment/` (`SCREAM-decadal/mcs_env`) |
 | `compare_mcs_env_gsmap_imerg_2010_2017.ipynb` | record (not re-run) of why GSMaPv8 is in the environment composites | environment files of both observations, 2010-2017 |

@@ -14,7 +14,7 @@ from pathlib import Path
 import matplotlib.colors as mcolors
 import pytest
 
-NOTEBOOKS = Path(__file__).resolve().parents[1] / "Notebooks"
+NOTEBOOKS = Path(__file__).resolve().parents[1] / "Notebooks" / "mcs_resolution"
 # notebook -> {key of its COLORS: the standard name of the source}
 STANDARD = {
     "plot_tropical_mcs_trackstats_all_sources": {"obs": "obs", "gsmap": "gsmap", "scream3_ctl": "3km_ctl", "scream3_tune": "3km_tune", "scream13_ctl": "13km_ctl", "scream13_tune": "13km_tune",

@@ -1,4 +1,4 @@
-"""Tests of the zonal-mean panel of ``Notebooks/plot_global_mcs_climo_rainmap_scream_e3sm_obs.ipynb``: one legend entry for the OBS line and its band, the legend placed at the
+"""Tests of the zonal-mean panel of ``Notebooks/mcs_resolution/plot_global_mcs_climo_rainmap_scream_e3sm_obs.ipynb``: one legend entry for the OBS line and its band, the legend placed at the
 right edge of the bias colorbar with the asked number of columns, the fixed upper y limit, and the per-variable settings of the configuration cell.
 
 The notebook is self-contained, so the tests run its cells tagged ``config`` / ``functions`` (imports, configuration, function definitions: no cell that reads data)
@@ -19,7 +19,7 @@ import xarray as xr
 matplotlib.use("Agg")
 
 # The notebook under test (the environment variable lets a mutated copy be tested to check that the tests can fail)
-NOTEBOOK = Path(os.environ.get("RAINMAP_NOTEBOOK", Path(__file__).resolve().parents[1] / "Notebooks" / "plot_global_mcs_climo_rainmap_scream_e3sm_obs.ipynb"))
+NOTEBOOK = Path(os.environ.get("RAINMAP_NOTEBOOK", Path(__file__).resolve().parents[1] / "Notebooks" / "mcs_resolution" / "plot_global_mcs_climo_rainmap_scream_e3sm_obs.ipynb"))
 LAT = np.arange(-59.5, 60.0, 1.0)
 LON = np.arange(-179.5, 180.0, 1.0)
 

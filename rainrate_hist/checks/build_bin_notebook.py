@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Write ``Notebooks/explore_rainrate_hist_bins.ipynb``: how smooth or noisy are different rain-rate bin widths at 1 degree and one year of data?
+"""Write ``Notebooks/mcs_resolution/explore_rainrate_hist_bins.ipynb``: how smooth or noisy are different rain-rate bin widths at 1 degree and one year of data?
 
 The notebook reads the combined histogram files of one year (OBS 2010 and E3SM 100 km 2010) that were made with extra bin sets
 (``bintest/config/common.yaml``: log 100 per decade, linear 0.01, 0.1 and 1 mm/h), re-bins the fine log bins to 50 / 25 / 20 / 10 per decade, and
@@ -12,7 +12,7 @@ from pathlib import Path
 
 import nbformat as nbf
 
-OUT = Path(__file__).resolve().parents[2] / "Notebooks" / "explore_rainrate_hist_bins.ipynb"
+OUT = Path(__file__).resolve().parents[2] / "Notebooks" / "mcs_resolution" / "explore_rainrate_hist_bins.ipynb"
 
 cells = []
 

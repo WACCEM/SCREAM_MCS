@@ -495,7 +495,7 @@ record.
     used as a data-coverage mask in the global MCS climatology plots above.
 
 
-#### `Notebooks/plot_global_mcs_climo_rainmap_scream_e3sm_obs.ipynb`
+#### `Notebooks/mcs_resolution/plot_global_mcs_climo_rainmap_scream_e3sm_obs.ipynb`
 
 Global maps of **total precipitation, MCS cloud frequency, MCS precipitation and MCS precipitation fraction** of
 two observations (**IMERGv7** and **GSMaPv8**, both 2010-2020), the SCREAM sets (3-km CTL = ne1024, 3-km TUNE = Cess2, 13-km CTL and TUNE) and
@@ -533,7 +533,7 @@ simulation, and the cos(latitude)-weighted zonal mean of all sources.
   Kernel `pyflex26_3`. Figures go to `figdir` (`SCREAM-decadal/figures_resolution/mcs/` on CFS; the figures made with IMERGv7 2007-2017
   before 2026-11-28 are in `figures_resolution/archive_obs2007_2017/`).
 
-#### `Notebooks/plot_mcs_heavyrain_sensitivity_e3sm.ipynb`
+#### `Notebooks/mcs_resolution/plot_mcs_heavyrain_sensitivity_e3sm.ipynb`
 
 Results of Step 2e: for each E3SM model and variable, the observation, the bias of every
 `heavy_rainrate_thresh` and the zonal means of all runs, with the MCS precipitation fraction as
@@ -544,7 +544,7 @@ lists the runs that are not finished. Its inputs are on CFS too: the working set
 `mcs_tbpf_sens/baseline_2010/monthly` (made from the CFS production maps) and the baseline rows in `mcs_tbpf/stats`; the full run folders are on pscratch and in HPSS (`docs/hpss_e3sm.md`).
 The zonal panel has the earlier legend layout of the maps notebook (one column, to the right of the axes); the layout of 2026-11-23 is only in the maps notebooks.
 
-#### `Notebooks/plot_tropical_mcs_trackstats_all_sources.ipynb`
+#### `Notebooks/mcs_resolution/plot_tropical_mcs_trackstats_all_sources.ipynb`
 
 Loads the combined Parquet files of Step 2c for the two observations (IMERGv7 and GSMaPv8, 2010-2020), SCREAM and E3SM (one
 Configuration section with label, folder, years and color of every source, and every setting of the
@@ -554,7 +554,8 @@ and then runs the analyses of `plot_tropical_mcs_trackstats_land_ocean.ipynb` fo
 
 - land / ocean classification (lifetime min / max `pf_landfrac`) and one row per track of lifetime
   statistics;
-- **box-whisker plots** of the lifetime statistics (land / ocean on x, one box per source);
+- **box-whisker plots** of the lifetime statistics (land / ocean on x, one box per source); the P95 rain rate is shown as its **median** over the
+  life of the track, in the box plots and in the table below (the lifetime maximum is computed too and is used by the joint KDEs);
 - **joint KDEs of pairs of lifetime statistics**, observations against simulations, in square panels (`cell_aspect`), with a fourth column
   that compares GSMaPv8 with IMERGv7 (`tests/test_trackstats_notebook.py`);
 - the **table of mean % differences vs IMERGv7 with Mann-Whitney U significance tests** (GSMaPv8 is one of the compared columns)

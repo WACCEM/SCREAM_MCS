@@ -1,5 +1,5 @@
 # Data sources of the Sahel MCS animations (MCS resolution-sensitivity study): read by select_sahel_periods.py and
-# make_mcs_animation_sahel.py. The keys are those of the SOURCES dictionary in Notebooks/plot_tropical_mcs_trackstats_all_sources.ipynb
+# make_mcs_animation_sahel.py. The keys are those of the SOURCES dictionary in Notebooks/mcs_resolution/plot_tropical_mcs_trackstats_all_sources.ipynb
 # (gsmap: its _gsmap copy). The two observations (obs, gsmap) show the same week.
 #
 # Per source:

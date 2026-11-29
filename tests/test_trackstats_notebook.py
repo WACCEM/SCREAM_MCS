@@ -1,4 +1,4 @@
-"""Test of the joint-KDE grid of ``Notebooks/plot_tropical_mcs_trackstats_all_sources.ipynb``: with ``cell_aspect=1`` every joint panel is square, and the rows do
+"""Test of the joint-KDE grid of ``Notebooks/mcs_resolution/plot_tropical_mcs_trackstats_all_sources.ipynb``: with ``cell_aspect=1`` every joint panel is square, and the rows do
 not run into each other.
 
 The plotting function is taken from the notebook source (no cell that reads data is run) and called on synthetic data.
@@ -26,7 +26,7 @@ from matplotlib.patches import Patch  # noqa: E402
 from scipy.stats import linregress  # noqa: E402
 
 # The notebook under test (the environment variable lets another copy be tested)
-NOTEBOOK = Path(os.environ.get("TRACKSTATS_NOTEBOOK", Path(__file__).resolve().parents[1] / "Notebooks" / "plot_tropical_mcs_trackstats_all_sources.ipynb"))
+NOTEBOOK = Path(os.environ.get("TRACKSTATS_NOTEBOOK", Path(__file__).resolve().parents[1] / "Notebooks" / "mcs_resolution" / "plot_tropical_mcs_trackstats_all_sources.ipynb"))
 FUNCTIONS = ("truncate_colormap", "jointKDE_MxN")
 
 

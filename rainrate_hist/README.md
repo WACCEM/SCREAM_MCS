@@ -2,7 +2,7 @@
 
 > **Status (2026-11-25).** All 7 datasets are coarsened and histogrammed (13-km TUNE rerun on 2026-11-25 with its complete 1995-2005 files). Tests: `tests/test_rainhist_core.py`, `tests/test_rainhist_pipeline.py`.
 > A copy of the histograms for the notebooks is on CFS (`/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/mcs_rainhist`). `OBS_2010_2020` and `GSMaP` (both observations, 2010-2020) were added on 2026-11-28.
-> The bin-width study is in `Notebooks/explore_rainrate_hist_bins.ipynb` (figures in `/pscratch/sd/f/feng045/mcs_rainhist/bintest/figures/`).
+> The bin-width study is in `Notebooks/mcs_resolution/explore_rainrate_hist_bins.ipynb` (figures in `/pscratch/sd/f/feng045/mcs_rainhist/bintest/figures/`).
 
 The hourly MCS tracking pixel files (`mcstrack_YYYYMMDD_HHMMSS.nc`, 0.1° IMERG grid, 3600 x 1200) of OBS, SCREAM and E3SM are
 
@@ -143,7 +143,7 @@ and the `rain` of `valid` is the total rain; missing cells are counted nowhere. 
 ### The bins
 
 **Stored: 100 log-spaced bins per decade (2.3 % wide) from 0.001 to 1000 mm/h, plus 3000 linear bins of 0.1 mm/h to 300 mm/h**, with counts and rain sums; **plotted: neighbouring bins added up** (`analysis.rebin`) to 50, 25, 20 or 10 per decade, or with `analysis.adaptive_edges`
-(merge from the top until every bin has at least 100 cells). The study on 2010 (OBS and E3SM 100 km, tropics, 1°; `Notebooks/explore_rainrate_hist_bins.ipynb`):
+(merge from the top until every bin has at least 100 cells). The study on 2010 (OBS and E3SM 100 km, tropics, 1°; `Notebooks/mcs_resolution/explore_rainrate_hist_bins.ipynb`):
 
 | option | highest rain rate whose bin has >= 100 cells (mm/h): OBS ocean / OBS land / E3SM ocean | median relative error 1-20 mm/h (OBS ocean / E3SM ocean) | empty bins below 50 mm/h (OBS ocean / E3SM ocean) |
 |---|---|---|---|

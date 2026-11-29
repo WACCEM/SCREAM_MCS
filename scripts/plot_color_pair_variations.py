@@ -6,7 +6,7 @@ simulations of a pair should be in the same color family (the first, CTL or 25-k
 families, so that a reader sees at once which lines belong together. OBS stays black in the line plots and is dimgray in the box plots (a black box hides its
 own black median line).
 
-For every variation (the list VARIATIONS) one figure with the plotting recipes of ``Notebooks/plot_tropical_mcs_trackstats_all_sources.ipynb``:
+For every variation (the list VARIATIONS) one figure with the plotting recipes of ``Notebooks/mcs_resolution/plot_tropical_mcs_trackstats_all_sources.ipynb``:
 
   (a) grouped notched box-whisker plot of a lifetime maximum (CCS area, logarithmic axis) for Land and Ocean, whiskers at the 5th / 95th percentile, black medians,
       white mean markers (``sns.boxplot``);
