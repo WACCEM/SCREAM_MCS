@@ -164,7 +164,7 @@ def test_check_file_month_refuses_an_empty_file(tmp_path):
 # ---------------------------------------------------------------------------------------------------------------------------------
 # configuration
 # ---------------------------------------------------------------------------------------------------------------------------------
-@pytest.mark.parametrize("name", ["ERA5", "3km_CTL", "3km_TUNE", "25km", "100km"])
+@pytest.mark.parametrize("name", ["ERA5", "3km_CTL", "3km_TUNE", "13km_CTL", "13km_TUNE", "25km", "100km"])
 def test_the_shipped_configs_load(name):
     """Every dataset config of the product is valid and defines the expected CMIP names."""
     ds = load_dataset(CONFIG / f"{name}.yaml")

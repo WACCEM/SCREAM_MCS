@@ -1,0 +1,25 @@
+# 13-km CTL: SCREAM-decadal ne256 (run 01), monthly means on ne30pg2; same layout as 3km_CTL.yaml (see the comments there). The monthly,
+# 3-hourly and 6-hourly files of the run share one folder, so the monthly stream is selected by the file pattern. No month of the period is empty.
+
+name: 13km_CTL
+label: "13-km CTL (SCREAM-decadal ne256, monthly means on ne30pg2)"
+period: {start: 1995-01, end: 2005-12}      # the MCS climatology period (the files cover 1994-10 .. 2006-06)
+calendar: noleap
+grid: ne30pg2
+
+streams:
+  monthly:
+    root: /pscratch/sd/w/wcmca1/SCREAM-decadal/ne256/ctl
+    # {yyyy} {mm} = year and month; the file name month is the START of the averaging window (checked against time_bnds)
+    pattern: "1ma_ne30pg2.AVERAGE.nmonths_x1.{yyyy}-{mm}-01-00000.nc"
+    layout: ncol
+    pressure: {field: p_mid}
+
+    direct:
+      prw:    {raw: VapWaterPath}           # kg m-2
+      wap500: {raw: omega_at_500hPa}        # Pa s-1, the model's own 500 hPa diagnostic
+      ps:     {raw: ps}                     # Pa
+
+    interpolate:
+      hus850: {raw: qv, plev_hpa: 850}                              # kg kg-1
+      hur500: {raw: RelativeHumidity, plev_hpa: 500, scale: 100.0}  # fraction -> %

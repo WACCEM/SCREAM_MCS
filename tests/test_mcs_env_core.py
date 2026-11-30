@@ -319,7 +319,7 @@ def test_output_round_trip_with_metadata(tmp_path):
 def test_real_configuration_is_valid():
     """Every source of config/sources.yaml loads and validates (paths, keys, variable specs)."""
     path = str(ROOT / "config" / "sources.yaml")
-    for name in ("OBS", "3km_CTL", "3km_TUNE", "25km", "100km"):
+    for name in ("OBS", "3km_CTL", "3km_TUNE", "13km_CTL", "13km_TUNE", "25km", "100km"):
         src = load_config(path, name)
         assert src["diameters_km"] == [200, 400, 600] and src["name"] == name
     with pytest.raises(ConfigError):

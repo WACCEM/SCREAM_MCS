@@ -34,7 +34,7 @@ since initiation, with the number of live tracks in every bin. (A grid on the en
 **Environment snapshot.** For every row the environment is the snapshot of each input stream that is nearest in time to the nominal time `data_time`, accepted only within
 half a step of that stream (ties: the earlier snapshot; a shift of exactly +step/2 is rejected); otherwise the values are NaN, never the nearest other frame. The shift
 `env_dt_hours = snapshot - data_time` is stored. It is constant for a track on a regular stream (a 3-hourly track starting at 14:00 sees 15:00, 18:00, ... with +1 h; one
-starting at 15:00 sees 0 h; at 16:00 -1 h), at most 1.5 h for 3-hourly data and 3 h for 6-hourly data (3-km CTL `prw`), and -0.5 h for ERA5 against the :30 OBS tracks.
+starting at 15:00 sees 0 h; at 16:00 -1 h), at most 1.5 h for 3-hourly data and 3 h for 6-hourly data (3-km CTL and 13-km `prw`), and -0.5 h for ERA5 against the :30 OBS tracks.
 Example, 3-h data, track 14:00-20:00: rows at offsets -24 ... -3, 0, +3, +6 with centres at the 14:00 position (pre-start) and at the track position of 14:00, 17:00, 20:00.
 
 **Circles.** A cell belongs to a circle when its centre is within `diameter / 2` (great circle, R = 6371 km) of the centre. The mean is weighted by cell area (`cos(lat)` for
@@ -63,7 +63,7 @@ extrapolated numbers, so E3SM (`PS`) and ERA5 (`SP`, `128_134_sp`) are masked wh
 | `track_time` | time of the track point used for the centre (join key to `base_time` of the track file); `track_dt_hours` = nominal time clamped to the track minus `track_time` (0 unless the track has no valid point at that time) |
 | `center_lat`, `center_lon` | circle centre (track `meanlat`, `meanlon`; the longitude is unwrapped as in the track file) |
 | `diameter_km` | circle diameter |
-| `env_dt_hours` | snapshot time minus `data_time` of the primary (finest) stream group; one more column `env_dt_hours_<group>` for every other group (3-km CTL: `env_dt_hours_inst6h`; 3-km TUNE: `env_dt_hours_inst3h_ne120`); NaN = snapshot missing |
+| `env_dt_hours` | snapshot time minus `data_time` of the primary (finest) stream group; one more column `env_dt_hours_<group>` for every other group (3-km CTL and both 13-km sources: `env_dt_hours_inst6h`; 3-km TUNE: `env_dt_hours_inst3h_ne120`); NaN = snapshot missing |
 | `n_cells` | cells in the circle on the primary grid (>= 1; 0 where no group on that grid has a snapshot); `n_cells_<grid>` for another grid (3-km TUNE: `n_cells_ne120pg2`) |
 | `prw`, `q850`, `rh850`, `rh500`, `omega850`, `omega500`, `pr` (per source) | the mean (units below); each with `<var>_validfrac` |
 
@@ -82,18 +82,20 @@ tracks = ...                                # join with the track statistics on 
 
 ## Sources and variables
 
-| standard name | OBS (ERA5, 1 h) | 3-km CTL (3 h + 6 h) | 3-km TUNE (3 h) | 25-km (1 h) | 100-km (1 h) |
-|---|---|---|---|---|---|
-| `prw` | TCWV | VapWaterPath (6-h stream) | VapWaterPath of `3hi_ne120pg2` (to 2020-04-10) | TMQ | TMQ |
-| `q850` | Q @850 | from T_mid_at_850hPa + RH850 | same | Q850 | - |
-| `rh850` | R @850 | RelativeHumidity_at_850hPa x 100 | same | RH850 | RH850 |
-| `rh500` | R @500 | RelativeHumidity_at_500hPa x 100 | same | from T500 + Q500 | - |
-| `omega850` | W @850 | omega_at_850hPa | same | - | - |
-| `omega500` | W @500 | omega_at_500hPa | same | OMEGA500 | OMEGA500 |
-| `pr` | - | (precip_liq + precip_ice) x 3.6e6 | same | PRECT x 3.6e6 | (PRECC + PRECL) x 3.6e6 |
-| below-ground mask | SP | native fill values | native fill values | PS | PS |
+| standard name | OBS (ERA5, 1 h) | 3-km CTL (3 h + 6 h) | 3-km TUNE (3 h) | 13-km CTL / TUNE (3 h + 6 h) | 25-km (1 h) | 100-km (1 h) |
+|---|---|---|---|---|---|---|
+| `prw` | TCWV | VapWaterPath (6-h stream) | VapWaterPath of `3hi_ne120pg2` (to 2020-04-10) | VapWaterPath (6-h stream) | TMQ | TMQ |
+| `q850` | Q @850 | from T_mid_at_850hPa + RH850 | same | same | Q850 | - |
+| `rh850` | R @850 | RelativeHumidity_at_850hPa x 100 | same | same | RH850 | RH850 |
+| `rh500` | R @500 | RelativeHumidity_at_500hPa x 100 | same | same | from T500 + Q500 | - |
+| `omega850` | W @850 | omega_at_850hPa | same | same | - | - |
+| `omega500` | W @500 | omega_at_500hPa | same | same | OMEGA500 | OMEGA500 |
+| `pr` | - | (precip_liq + precip_ice) x 3.6e6 | same | same | PRECT x 3.6e6 | (PRECC + PRECL) x 3.6e6 |
+| below-ground mask | SP | native fill values | native fill values | native fill values | PS | PS |
 
-13-km CTL and 13-km TUNE: add a block to `config/sources.yaml` when the environment files are located (copy `3km_CTL`, set `tracks`, `root`, `pattern`, grid and variable names).
+**`13km_CTL` and `13km_TUNE`** (added 2026-11-30): SCREAM-decadal ne256 (runs 01 and 03), 1995-2005, in `/pscratch/sd/w/wcmca1/SCREAM-decadal/ne256/{ctl,tune}/`.
+The grid (ne30pg2), the streams and the variable names are those of the 3-km CTL run, with shorter file names (`3hi_ne30pg2...`, `6hi_ne30pg2...`, `1ma_ne30pg2...`).
+The 3-hourly, 6-hourly and monthly files of a run share one folder, so each stream is selected by its file pattern. Adding them needed configuration only, no code change.
 
 **`GSMaP` and `OBS_2010_2020`** (2026-11-28): the OBS streams (ERA5) along the MCS tracks of the two observations over the same years, 2010-2020. `GSMaP` is the
 GSMaPv8 tracking ([../mcs_resolution/tracking/gsmap](../mcs_resolution/tracking/gsmap/README.md)); `OBS_2010_2020` is the IMERGv7 (V3) tracking of `OBS`, with
@@ -135,7 +137,7 @@ success), and the parent assembles the year into one file. Rows without a snapsh
 
 ## Validation
 
-* `python -m pytest tests/test_mcs_env_*.py` (59 tests; core, pipeline, CLI, ERA5 scripts, composite notebook): circles vs brute-force haversine (poles, unwrapped longitude, centre on a cell),
+* `python -m pytest tests/test_mcs_env_*.py` (63 tests; core, pipeline, CLI, ERA5 scripts, composite notebook): circles vs brute-force haversine (poles, unwrapped longitude, centre on a cell),
   alignment of tracks that start at every hour, tie and gap rules, file layouts, cache, duplicates, an end-to-end run on synthetic files with the quirks of the real data
   compared row by row with an independent brute force (masks, fallback, empty days, record start/end, a second grid, ERA5-style pressure levels and chunked files), serial = parallel,
   restart, guard, and the leap day (a noleap model around 29 February 2000 compared with a brute force that counts model hours).
@@ -148,6 +150,10 @@ success), and the parent assembles the year into one file. Rows without a snapsh
   every year (29 of 29 files, 3,244 independently recomputed values agree). **OBS (ERA5) 2007-2017** (2026-11-21, from the user's pscratch copy): 11 yearly files with 29,155 to 31,704 tracks and 3.68 to 3.98 M rows each,
   42,341,919 rows in the combined file (980 MB), 0 samples without an ERA5 snapshot in every year, every year passes all checks with 120 (2007: 240) independently recomputed values and 0 mismatches. A year takes 11-12 min with
   128 workers on one node (14 min per year when two nodes read ERA5 at the same time; the work is I/O-bound).
+* **13-km CTL and TUNE** (2026-11-30): one month each of CTL 1995-11 (overlapping restart files), CTL 2003-01 (partly written day) and TUNE 1995-04 pass every structural check
+  (838 independently recomputed values, 0 mismatches); the missing snapshots of 2003-01 start at 2003-01-09 16:00-17:00, as the file contents require. Full records 1995-2005: all 22 yearly
+  files pass with 140 recomputed values each (3,080 in total, 0 mismatches); the number of tracks equals that of the track file in both runs (425,747 and 430,223); the only samples without a
+  snapshot are in CTL 2003 (3-h stream 464 samples = 0.08 %, 6-h stream 644 = 0.12 %). A year takes about 8 s with 128 workers.
 * Scaling on real data (25-km, January 2010, 83,957 samples = 31 day-tasks): 220 s with 1 worker, 36 s with 16, 16 s with 64, 17 s with 128; **the output is identical bit for bit for 1, 16, 64 and 128 workers**.
   The unit of parallel work is one day of snapshots, so a month cannot use more than about 31-37 workers; a year (365 tasks) keeps 128 workers busy. One day of ERA5 snapshots costs about 45 s of one core
   (decompression of the 150 MB chunks of Q, R, W, TCWV and SP for 24 hours), the other sources a few seconds per day.
@@ -162,6 +168,9 @@ success), and the parent assembles the year into one file. Rows without a snapsh
   On 1994-10-31 the files `-00000` and `-10800` overlap (7 and 3 duplicate times, the file modified last is used), two months before the first track. `lat`/`lon` are labelled `rad` but are degrees,
   `area` is off by a constant factor (only ratios are used), RH is a fraction.
 * 3-km TUNE (Cess2): `VapWaterPath` only in `output.3hi_ne120pg2`, which ends 2020-04-10 so far: `prw` is NaN for later tracks (coverage recorded in the file); the newest file may be partly written.
+* SCREAM-decadal ne256 (13-km): no empty daily file in 1994-10 .. 2006-07 (CTL) / 2007-09 (TUNE). CTL: the `-00000` and `-10800` (6-h: `-21600`) series overlap on 1995-10-01 ..
+  12-16 (613 and 306 duplicate times; RH850, omega500 and liquid precipitation of the 3-h files are identical at the shared times on the three days compared). CTL 2003-01-09 is partly written (5 of 8 and 2 of 4 records), so 3 + 2 snapshots are
+  missing. TUNE has no duplicate time: its extra file of 1995-04-01 `-00000` holds only the 00:00 record. All monthly files are complete (no empty month, unlike the 3-km CTL).
 * E3SM: no `RH500` (derived from T500 + Q500 for the 25-km), no `Q500` for the 100-km (so no `rh500` there). Track longitudes are unwrapped (-207 ... 212), which only matters for code that assumes -180 ... 180.
 * ERA5: `R` is relative humidity over mixed phase (IFS), the models use liquid water only, so `rh500` differs by definition at 500 hPa.
 
@@ -170,13 +179,15 @@ success), and the parent assembles the year into one file. Rows without a snapsh
 `../Notebooks/mcs_resolution/analyze_mcs_env_composites_land_ocean.ipynb` joins the track statistics (`mcs_tracks_final_combined_*.parquet`) with these environment files, selects the **robust MCS tracks**
 of Paccini et al. (2026) **inside the notebook**, splits them into ocean and land tracks with `pf_landfrac` (the convention of `plot_tropical_mcs_trackstats_all_sources.ipynb`: ocean = lifetime maximum
 < 0.1, land = lifetime minimum > 0.9) and makes the distributions at initiation (her Fig. 4) and the median evolution -24 ... +24 h with the ERA5 interquartile range (her Fig. 5), plus the mean evolution of
-`analyze_envvars_evolution.ipynb`. Only the *Configuration* cell is edited (files of the sources, circle diameter = 400 km = 200-km radius, filter parameters); the track file is taken from the metadata of the environment file, or from `tracks_file` of the configuration (set for the two observations of 2010-2020). Since 2026-11-23 the notebook reads the CFS copy `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/mcs_env/<source>/` and writes figures, composite tables and the robust track lists to `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/figures_resolution/mcs_env/` (the earlier outputs are in `$SCRATCH/mcs_env/figures/`); the plots have a dotted grid above the shaded band. Run it on a compute node (`jupyter nbconvert --execute`, kernel `pyflex26_3`, one minute).
+`analyze_envvars_evolution.ipynb`. Only the *Configuration* cell is edited (files of the sources, circle diameter = 400 km = 200-km radius, filter parameters); the track file is taken from the metadata of the environment file, or from `tracks_file` of the configuration (set for the two observations of 2010-2020). Since 2026-11-23 the notebook reads the CFS copy `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/mcs_env/<source>/` and writes figures, composite tables and the robust track lists to `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/figures_resolution/mcs_env/` (the earlier outputs are in `$SCRATCH/mcs_env/figures/`); the plots have a dotted grid above the shaded band. Run it on a compute node (`jupyter nbconvert --execute`, kernel `pyflex26_3`; 2 min and 9.2 GB peak memory with the eight sources, 2026-11-30).
 
 The criteria (tropics; first two steps non-MCS; MCS steps in one unbroken block; `isnan(start_split_cloudnumber) & isnan(end_merge_cloudnumber)`; `mcs_status` = 1 at the maximum of `total_rain`; duration <= 95th percentile
 of the tracks that pass the others, per source and surface) are in `select_robust_tracks` / `apply_criteria`; the notebook prints the funnel and a **variants table** with the counts that the choices of the GSRM
 repository code would give (3 initial steps, `sum(mcs_status) == mcs_duration`, status codes, land-fraction sum, no duration cut). With those options (`n_nonmcs=3, continuity='mcs_duration',
 split_merge='status', ocean_rule='sum', duration_pct=None`) the functions reproduce Laura's pickles exactly (SCREAM 1,936 and ERA5 2,825 tracks, checked 2026-11-21 against her `MCS_filter` on her dense track files).
 **Result of the first run (2026-11-21)**: the ocean composites of the 3-km CTL run agree with Laura's SCREAM Cess1 composites (TCWV within 3 %, RH850 within 1 %, Qv850 within 2 %) and those of ERA5 2007-2017 with her ERA5 2020 (TCWV within 0.5 %); omega500 after initiation is 10-40 % weaker here (circle size and track sets, see the notes at the end of the notebook).
+**13-km CTL and TUNE** (added 2026-11-30, between 3-km TUNE and 25-km in `SOURCES`): every environment track is in its track file (100 %), and the robust ocean / land tracks are
+31,267 / 24,410 (CTL) and 33,352 / 21,430 (TUNE). The composites of the other sources did not change (the values shown in both versions of the key-number tables are identical).
 `../tests/test_mcs_env_notebook.py` runs the function cells of the notebook on synthetic tracks (every criterion removes a known track; ten deliberate mutations of the notebook code are caught).
 
 ## ERA5 copy and files
@@ -184,9 +195,9 @@ split_merge='status', ocean_rule='sum', duration_pct=None`) the functions reprod
 `era5_copy/README.md` (step-by-step Globus guide), `era5_copy/make_era5_globus_script.sh`, `verify_era5_copy.sh`. Code: `mcsenv/` (`config`, `derive`, `grid`, `tracks`, `fileindex`, `readers`, `extract`,
 `outputs`), `extract_mcs_env.py`, `combine_mcs_env.py`, `gen_mcs_env_jobs.py` + `slurm_template.sh`, `check_mcs_env_output.py`, `validate_humidity_formulas.py`; tests in `../tests/test_mcs_env_*.py`.
 
-## Data on CFS (inventory, copy of 2026-11-23; the two sources of 2010-2020 added on 2026-11-28)
+## Data on CFS (inventory, copy of 2026-11-23; the two sources of 2010-2020 added on 2026-11-28, the two 13-km sources on 2026-11-30)
 
-The processed near-storm environment is archived on CFS in `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/mcs_env/<source>/` (45 Parquet files, 3.62 GB, on 2026-11-23, plus 24 files, 3.64 GB, of the two sources of 2010-2020 on 2026-11-28; group m1867). It is a plain copy of the pscratch production folder
+The processed near-storm environment is archived on CFS in `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/mcs_env/<source>/` (45 Parquet files, 3.62 GB, on 2026-11-23, plus 24 files, 3.64 GB, of the two sources of 2010-2020 on 2026-11-28, plus 24 files, 1.91 GB, of the two 13-km sources on 2026-11-30; group m1867). It is a plain copy of the pscratch production folder
 `$SCRATCH/mcs_env` (`rsync -rt`, nothing deleted); a full-checksum dry run (`rsync -rcn`) reports no difference and the byte count agrees. Same file names as on pscratch; per source one file per year,
 `mcs_env_<source>_<year>.parquet`, and one combined file `mcs_env_<source>_tropics_<first>_<last>.parquet` (what the composite notebook reads). Version 1.1.0 of the code, circle diameters 200 / 400 / 600 km,
 nominal relative-time grid from -24 h (columns and units: "Output file" above).
@@ -198,14 +209,18 @@ nominal relative-time grid from -24 h (columns and units: "Output file" above).
 | `GSMaP` (ERA5 + GSMaPv8 tracks; added 2026-11-28) | 2010-2020 | 11 + 1 | 841 MB | 36,182,040 | 279,854 | 1 h | the same | `mcs_global_gsmapv8/MCSMIP/stats/` |
 | `3km_CTL` | 1995-2005 | 11 + 1 | 454 MB | 17,695,566 | 413,609 | 3 h | prw q850 rh850 rh500 omega850 omega500 pr | `ne1024/stats/` |
 | `3km_TUNE` (Cess2) | 2019-2021 | 3 + 1 | 56 MB | 2,239,533 | 54,010 | 3 h | the same (`prw` only until 2020-04-10) | `E3SM/SCREAMv1/cess2/global/mcs/stats/` |
+| `13km_CTL` (added 2026-11-30) | 1995-2005 | 11 + 1 | 472 MB | 18,277,812 | 425,747 | 3 h | prw q850 rh850 rh500 omega850 omega500 pr | `ne256/ctl/stats/` |
+| `13km_TUNE` (added 2026-11-30) | 1995-2005 | 11 + 1 | 485 MB | 18,726,498 | 430,223 | 3 h | the same | `ne256/tune/stats/` |
 | `25km` | 2009-2011 | 3 + 1 | 224 MB | 9,633,204 | 66,786 | 1 h | prw q850 rh850 rh500 omega500 pr | `E3SM_polun/ne120_remap_0.1deg/mcs_tbpf_hr2p0/stats/` |
 | `100km` | 2009-2020 | 12 + 1 | 98 MB | 6,028,419 | 30,998 | 1 h | prw rh850 omega500 pr | `E3SM_polun/ne30_remap_0.1deg/mcs_tbpf_hr2p0/stats/` |
 
-(the track statistics paths are relative to `/global/cfs/cdirs/m1867/zfeng/`; the environment files name their track file in their metadata, so the join always uses the matching one). Not copied: the extraction caches
-`_index` / `_parts`, the old figures and tables in `$SCRATCH/mcs_env/figures/` (the composite notebook regenerates them) and `mcs_env_dev`. The 13-km sets are not processed yet. The composite notebook reads this copy and writes its
+(the track statistics paths that start with `E3SM` are relative to `/global/cfs/cdirs/m1867/zfeng/`, the others to `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/`; the environment files name their track file in their metadata, so the join always uses the matching one). Not copied: the extraction caches
+`_index` / `_parts`, the old figures and tables in `$SCRATCH/mcs_env/figures/` (the composite notebook regenerates them) and `mcs_env_dev`. The composite notebook reads this copy and writes its
 figures, composite tables and robust-track lists to `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/figures_resolution/mcs_env/` (running it on the CFS copy reproduces the earlier tables and robust-track lists exactly). The processing folder stays on pscratch;
 after a new extraction copy it again with
 `rsync -rt --no-owner --no-group --no-perms --chmod=D2770,F660 --exclude=/figures --exclude=/monthly --exclude=_index --exclude=_parts $SCRATCH/mcs_env/ /global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/mcs_env/`.
+The two 13-km sources were copied on 2026-11-30 with the same `rsync` options, one folder at a time (`$SCRATCH/mcs_env/13km_CTL/` to `mcs_env/13km_CTL/`, and so on);
+the checksum dry run reported no difference and the byte counts agreed.
 The two sources of 2010-2020 were copied with `../mcs_resolution/tracking/gsmap/publish_obs_data.py` (sha256 checked) and are in HPSS in the two
 `analysis_stats_2010_2020.tar` archives ([../mcs_resolution/README.md](../mcs_resolution/README.md), section 8).
 The monthly maps (`monthly/`) are in `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/monthly_env/` (see `monthly/README.md`).

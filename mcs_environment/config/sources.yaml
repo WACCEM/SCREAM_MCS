@@ -268,7 +268,62 @@ sources:
           pr:       {derive: sum, inputs: [PRECC, PRECL], scale: 3600000.0, units: "mm h-1"}
 
   # ------------------------------------------------------------------------------------------------------------------------------
-  # 13-km CTL and 13-km TUNE (SCREAM-decadal ne256): the environment data are not located yet. Copy the 3km_CTL block, set tracks to
-  #   /global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/ne256/ctl/stats/mcs_tracks_final_combined_tropics_1995_2005.parquet   (13km_CTL)
-  #   /global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/ne256/tune/stats/mcs_tracks_final_combined_tropics_1995_2005.parquet  (13km_TUNE)
-  # and fill roots, patterns, grid names and variable names.
+  13km_CTL:
+    # SCREAM-decadal ne256, run 01. Same grid, streams and variable names as 3km_CTL; the 3-hourly and 6-hourly files of a run share one folder, so the
+    # stream is selected by the file pattern. The -00000 and -10800 series overlap on 1995-10-01 .. 12-16 (values at shared times identical on the days
+    # checked); on 2003-01-09 both streams are partly written (3 and 2 snapshots missing)
+    label: "13-km CTL (SCREAM-decadal ne256; environment coarsened to ne30pg2)"
+    tracks: /global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/ne256/ctl/stats/mcs_tracks_final_combined_tropics_1995_2005.parquet
+    ps: null                         # pressure-level fields below the ground are masked (fill values) in the files
+    grids:
+      ne30pg2: {stream: inst3h, lat: lat, lon: lon, area: area}
+    streams:
+      inst3h:
+        root: /pscratch/sd/w/wcmca1/SCREAM-decadal/ne256/ctl
+        pattern: "3hi_ne30pg2.INSTANT.nhours_x3.????-??-??-?????.nc"
+        reader: ncol
+        grid: ne30pg2
+        variables:
+          q850:     {derive: q_from_rh, inputs: {rh: RelativeHumidity_at_850hPa, t: T_mid_at_850hPa}, level_hpa: 850, units: "kg kg-1"}
+          rh850:    {from: RelativeHumidity_at_850hPa, scale: 100.0, level_hpa: 850, units: "%"}
+          rh500:    {from: RelativeHumidity_at_500hPa, scale: 100.0, level_hpa: 500, units: "%"}
+          omega850: {from: omega_at_850hPa, level_hpa: 850, units: "Pa s-1"}
+          omega500: {from: omega_at_500hPa, level_hpa: 500, units: "Pa s-1"}
+          pr:       {derive: sum, inputs: [precip_liq_surf_mass_flux, precip_ice_surf_mass_flux], scale: 3600000.0, units: "mm h-1"}
+      inst6h:
+        root: /pscratch/sd/w/wcmca1/SCREAM-decadal/ne256/ctl
+        pattern: "6hi_ne30pg2.INSTANT.nhours_x6.????-??-??-?????.nc"
+        reader: ncol
+        grid: ne30pg2
+        variables:
+          prw: {from: VapWaterPath, units: "kg m-2"}
+
+  # ------------------------------------------------------------------------------------------------------------------------------
+  13km_TUNE:
+    # SCREAM-decadal ne256, run 03: the layout of 13km_CTL. The -00000 series ends with the single record of 1995-04-01 00:00 and -10800 starts at
+    # 03:00, so no time is duplicated
+    label: "13-km TUNE (SCREAM-decadal ne256; environment coarsened to ne30pg2)"
+    tracks: /global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/ne256/tune/stats/mcs_tracks_final_combined_tropics_1995_2005.parquet
+    ps: null                         # pressure-level fields below the ground are masked (fill values) in the files
+    grids:
+      ne30pg2: {stream: inst3h, lat: lat, lon: lon, area: area}
+    streams:
+      inst3h:
+        root: /pscratch/sd/w/wcmca1/SCREAM-decadal/ne256/tune
+        pattern: "3hi_ne30pg2.INSTANT.nhours_x3.????-??-??-?????.nc"
+        reader: ncol
+        grid: ne30pg2
+        variables:
+          q850:     {derive: q_from_rh, inputs: {rh: RelativeHumidity_at_850hPa, t: T_mid_at_850hPa}, level_hpa: 850, units: "kg kg-1"}
+          rh850:    {from: RelativeHumidity_at_850hPa, scale: 100.0, level_hpa: 850, units: "%"}
+          rh500:    {from: RelativeHumidity_at_500hPa, scale: 100.0, level_hpa: 500, units: "%"}
+          omega850: {from: omega_at_850hPa, level_hpa: 850, units: "Pa s-1"}
+          omega500: {from: omega_at_500hPa, level_hpa: 500, units: "Pa s-1"}
+          pr:       {derive: sum, inputs: [precip_liq_surf_mass_flux, precip_ice_surf_mass_flux], scale: 3600000.0, units: "mm h-1"}
+      inst6h:
+        root: /pscratch/sd/w/wcmca1/SCREAM-decadal/ne256/tune
+        pattern: "6hi_ne30pg2.INSTANT.nhours_x6.????-??-??-?????.nc"
+        reader: ncol
+        grid: ne30pg2
+        variables:
+          prw: {from: VapWaterPath, units: "kg m-2"}

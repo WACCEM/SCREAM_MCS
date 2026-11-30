@@ -1,0 +1,23 @@
+# 13-km TUNE: SCREAM-decadal ne256 (run 03), monthly means on ne30pg2; same layout as 13km_CTL.yaml (see 3km_CTL.yaml for the groups).
+
+name: 13km_TUNE
+label: "13-km TUNE (SCREAM-decadal ne256, monthly means on ne30pg2)"
+period: {start: 1995-01, end: 2005-12}      # the MCS climatology period (the files cover 1994-10 .. 2007-09)
+calendar: noleap
+grid: ne30pg2
+
+streams:
+  monthly:
+    root: /pscratch/sd/w/wcmca1/SCREAM-decadal/ne256/tune
+    pattern: "1ma_ne30pg2.AVERAGE.nmonths_x1.{yyyy}-{mm}-01-00000.nc"
+    layout: ncol
+    pressure: {field: p_mid}
+
+    direct:
+      prw:    {raw: VapWaterPath}
+      wap500: {raw: omega_at_500hPa}
+      ps:     {raw: ps}
+
+    interpolate:
+      hus850: {raw: qv, plev_hpa: 850}
+      hur500: {raw: RelativeHumidity, plev_hpa: 500, scale: 100.0}
