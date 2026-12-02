@@ -131,12 +131,16 @@ def regrid_month(ds_cfg, remapper, year, month, overwrite=False):
             kind = "ncol" if "ncol" in nat.dimensions else "latlon"
             check_source_grid({"lat": np.asarray(nat["lat"][:], dtype=np.float64), "lon": np.asarray(nat["lon"][:], dtype=np.float64)},
                               _source_grid_file(ds_cfg), kind)
-            # 2. Every output variable: NaN for missing, regrid, keep the attributes
+            # 2. Every output variable: NaN for missing, regrid (a 3-D variable level by level), keep the attributes
             for name in ds_cfg.output_names():
                 x = np.ma.filled(nat[name][0].astype(np.float64), np.nan)
                 x[np.abs(x) > 1e19] = np.nan
-                fields[name] = remapper.apply(x)[None]
+                if "plev" in nat[name].dimensions:
+                    fields[name] = np.stack([remapper.apply(level) for level in x])[None]
+                else:
+                    fields[name] = remapper.apply(x)[None]
                 meta[name] = {k: nat[name].getncattr(k) for k in nat[name].ncattrs() if k not in ("_FillValue", "missing_value")}
+            plev = np.asarray(nat["plev"][:], dtype=np.float64) if "plev" in nat.variables else None
             time_value, bounds = float(nat["time"][0]), [float(b) for b in nat["time_bnds"][0]]
             calendar = nat["time"].calendar
             gattrs = {k: nat.getncattr(k) for k in nat.ncattrs() if k not in ("Conventions", "date_created")}
@@ -148,7 +152,7 @@ def regrid_month(ds_cfg, remapper, year, month, overwrite=False):
         gattrs["regrid_map"] = ds_cfg.map_path().name
         gattrs["native_file"] = src.name
         gattrs["history"] = "written by regrid_monthly.py (scream/mcs_environment/monthly)"
-        write_env_file(out, {"kind": "latlon", "lat": remapper.lat, "lon": remapper.lon}, fields, meta,
+        write_env_file(out, {"kind": "latlon", "lat": remapper.lat, "lon": remapper.lon, "plev": plev}, fields, meta,
                        {"values": [time_value], "bounds": [bounds], "calendar": calendar}, gattrs, deflate=ds_cfg.common.deflate)
         problems = check_compression(out, names=list(fields))
         if problems:

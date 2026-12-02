@@ -3,6 +3,7 @@
 All monthly and climatology files of the product are written here, so they share the layout:
 
 * native grids: dimensions ``(time, ncol)`` with coordinate variables ``lat(ncol)``, ``lon(ncol)``, or ``(time, lat, lon)`` for regular grids;
+* 3-D variables have a pressure axis after time, ``(time, plev, ...)``, with ``plev`` in Pa (CF: positive down), one chunk per level;
 * ``time`` in days since 1850-01-01 with ``time_bnds``, in the calendar of the dataset;
 * data variables float32, deflated (default level 4) and shuffled, chunked as one time step.
 """
@@ -28,8 +29,8 @@ def write_env_file(path, grid, fields, meta, times, global_attrs, deflate=4, ext
 
     Args:
         path: output file.
-        grid: dict with ``kind`` (``"ncol"`` or ``"latlon"``), ``lat`` and ``lon`` (1-D arrays).
-        fields: dict name -> array shaped (nt, ncol) or (nt, nlat, nlon); NaN = missing.
+        grid: dict with ``kind`` (``"ncol"`` or ``"latlon"``), ``lat`` and ``lon`` (1-D arrays), and ``plev`` (Pa) when there are 3-D fields.
+        fields: dict name -> array shaped (nt, ncol) or (nt, nlat, nlon), 3-D: (nt, nplev, ...); NaN = missing.
         meta: dict name -> dict of variable attributes (long_name, standard_name, units, ...).
         times: dict with ``values`` (nt floats in days since 1850-01-01), ``calendar``, and optional ``bounds`` (nt, 2).
         global_attrs: dict of global attributes.
@@ -65,6 +66,12 @@ def write_env_file(path, grid, fields, meta, times, global_attrs, deflate=4, ext
                     v = ds.createVariable(name, "f8", (name,))
                     v.units, v.standard_name, v.axis = units, std, axis
                     v[:] = vals
+            # Pressure axis of the 3-D variables
+            if grid.get("plev") is not None:
+                ds.createDimension("plev", len(grid["plev"]))
+                pv = ds.createVariable("plev", "f8", ("plev",))
+                pv.units, pv.standard_name, pv.long_name, pv.positive, pv.axis = "Pa", "air_pressure", "pressure level", "down", "Z"
+                pv[:] = np.asarray(grid["plev"], dtype=np.float64)
             # Time axis with bounds
             tv = ds.createVariable("time", "f8", ("time",))
             tv.units, tv.calendar, tv.standard_name, tv.axis = TIME_UNITS, times["calendar"], "time", "T"
@@ -79,12 +86,18 @@ def write_env_file(path, grid, fields, meta, times, global_attrs, deflate=4, ext
                 ev = ds.createVariable(name, "i4", ("time",))
                 ev.setncatts(attrs)
                 ev[:] = np.asarray(arr, dtype=np.int32)
-            # Data variables: float32, deflate + shuffle, one time step per chunk, missing = _FillValue
+            # Data variables: float32, deflate + shuffle, one time step (and one level) per chunk, missing = _FillValue
+            shape = tuple(len(ds.dimensions[d]) for d in space)
             for name, arr in fields.items():
                 arr = np.asarray(arr, dtype=np.float32)
-                if arr.shape[0] != nt or arr.shape[1:] != tuple(len(ds.dimensions[d]) for d in space):
+                var_dims, var_chunks, expected = dims, chunks, (nt,) + shape
+                # A field with one more axis is 3-D: (time, plev, space)
+                if arr.ndim == len(expected) + 1 and "plev" in ds.dimensions:
+                    var_dims, var_chunks = ("time", "plev") + space, (1, 1) + chunks[1:]
+                    expected = (nt, len(ds.dimensions["plev"])) + shape
+                if arr.shape != expected:
                     raise ValueError(f"{name}: shape {arr.shape} does not match the grid {space} and {nt} time steps")
-                v = ds.createVariable(name, "f4", dims, zlib=True, complevel=deflate, shuffle=True, chunksizes=chunks, fill_value=FILL)
+                v = ds.createVariable(name, "f4", var_dims, zlib=True, complevel=deflate, shuffle=True, chunksizes=var_chunks, fill_value=FILL)
                 v.setncatts({k: x for k, x in meta[name].items() if x is not None})
                 v.missing_value = FILL
                 v[:] = np.where(np.isfinite(arr), arr, FILL)

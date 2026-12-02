@@ -483,3 +483,15 @@ Patterns reused (not imports): time batching and Parquet columns from `get_env_v
   `monthly_env/13km_*`, checksum dry run without differences, byte counts equal. **Notebooks** executed in place: env maps (13-km active in `SOURCES`; bias figures moved above the overview figures;
   new `overview_cbticks` thins the overview colorbar labels, which overlapped) and composites (8 sources, match 100 %, robust ocean / land 31,267 / 24,410 and 33,352 / 21,430; the other sources
   unchanged; 2 min, 9.2 GB). READMEs updated. Scripts and logs: `~/.claude_tmp_verify/mcs_env/ne256/`. Nothing committed (the user reviews first).
+- 2026-11-30 (later) HUMIDITY PROFILES, 2 m HUMIDITY, LAYER MEANS, SEASONAL BIAS MAPS, BOX PROFILES (user request; the 13-km round committed and pushed first as 6d26b6b on `mcs-resolution`; the
+  pscratch-only GSMaP 2010-2017 combined file copied to CFS). **Monthly pipeline:** new groups `profile`, `layer_mean`, `dewpoint` (`variables.yaml`: `hus` / `hur` on the 27 ERA5 levels 1000-100 hPa,
+  `huss`, `hus_sfc850`, `hus_850_700`, `hus_700_500`; interfaces for the model layer means; ERA5 `huss` from the hourly 2 m dewpoint + SP). All seven datasets reprocessed (ERA5 native 38 min with 64
+  workers, the models seconds to a minute each); `check_env_monthly.py` (now with the below-ground rule on every native level) and `validate_regrid.py` pass for all; acceptance: `prw`, `hus850`,
+  `hur500`, `wap500`, `ps` bit-for-bit identical to the previous files (all native / 1 degree / climatology), `hus`@850 == `hus850`, `hur`@500 == `hur500`; layer means vs the trapezoid on the 27
+  levels within 0.031 g/kg (area mean, ps >= 950 hPa). **CFS** (approved): `monthly_env/` replaced in place except `ERA5/native` (stays 2-D; 3-D version 19.6 GB on pscratch), checksum dry run clean,
+  15.0 GB. **RH definition corrected:** ERA5, SCREAM and E3SM RH all use ice at cold temperatures (recomputed from T and q); the earlier "models liquid-only" notes were wrong; the 25-km along-track
+  `rh500` is derived over liquid water. **Map notebook:** 11 variables x 5 seasons (55 PNGs; annual shown), overviews keep the 4 original variables. **Bug found and fixed:** Cartopy dropped large
+  filled-contour polygons (4 of 385 panels, all new seasonal ones: up to 60 % of a map white, e.g. the 25-km DJF surface-850 dry bias over India and South America invisible); the contours are now made
+  after projecting the grid (`center_grid` + `transform_first`); all 385 bias panels and 77 full-field panels then match the block drawing (<= 0.6 % edge pixels); the committed annual figures were
+  not affected; regression test in `tests/test_env_notebook.py` (fails on the old code). **New notebook** `plot_env_climo_profiles_scream_e3sm_obs.ipynb` (West Pacific and Tropical Atlantic annual +
+  4 seasons, Bay of Bengal 90E 15N JJA; ERA5 25-75 % band over single months; box means checked independently). Scripts and logs: `~/.claude_tmp_verify/mcs_env/prof/`. Not committed (user review).

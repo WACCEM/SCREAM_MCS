@@ -82,12 +82,24 @@ def _era5_like_inputs(folder):
             _latlon_file(folder / f"sp_2007{month:02d}_{piece}.nc", "SP", np.stack([sp0 + o for o in offsets]), hours, units="Pa")
             tc = np.stack([30.0 * np.cos(np.deg2rad(lat2d)) * scale + o / 100.0 for o in offsets])
             _latlon_file(folder / f"tcwv_2007{month:02d}_{piece}.nc", "TCWV", tc, hours, units="kg m**-2")
+            # 2 m dewpoint, one value per record (290 K and 291 K), same times as the surface pressure
+            td = np.stack([np.full(lat2d.shape, 290.0 + i) for i in range(2)])
+            _latlon_file(folder / f"d2m_2007{month:02d}_{piece}.nc", "VAR_2D", td, hours, units="K")
+
+
+def _write_variables(folder, levels):
+    """variables.yaml of the product with the level list of the profiles replaced by ``levels`` (the tiny inputs have few levels)."""
+    raw = yaml.safe_load((ROOT / "config" / "variables.yaml").read_text())
+    for entry in raw.values():
+        if "plev_list_hpa" in entry:
+            entry["plev_list_hpa"] = list(levels)
+    _write_yaml(folder / "variables.yaml", raw)
 
 
 def _era5_like_config(tmp, expected_records_per_day=0.125):
     """Write grids.yaml, variables.yaml and the dataset config of the ERA5-like test dataset; returns the dataset config path."""
     tmp.mkdir(exist_ok=True)
-    (tmp / "variables.yaml").write_text((ROOT / "config" / "variables.yaml").read_text())
+    _write_variables(tmp, [1000, 850, 500])
     _write_yaml(tmp / "grids.yaml", {
         "data_root": str(tmp / "data"), "maps_dir": str(tmp / "maps"), "method": "bilinear", "weight_options": "--no_log --ignore_unmapped --netcdf4",
         "valid_weight_fraction": 0.5, "deflate": 4,
@@ -100,7 +112,11 @@ def _era5_like_config(tmp, expected_records_per_day=0.125):
         "name": "tiny", "label": "tiny ERA5-like", "period": {"start": "2007-01", "end": "2007-02"}, "calendar": "standard", "grid": "tiny",
         "streams": {
             "q": {"root": str(inp), "pattern": "q_{yyyy}{mm}.nc", "layout": "latlon",
-                  "plev_select": {"hus850": {"raw": "Q", "plev_hpa": 850, "mask_below_ground": "ps"}}},
+                  "plev_select": {"hus850": {"raw": "Q", "plev_hpa": 850, "mask_below_ground": "ps"}},
+                  "profile": {"hus": {"raw": "Q", "mask_below_ground": "ps"}},
+                  "layer_mean": {name: {"raw": "Q", "mask_below_ground": "ps"} for name in ("hus_sfc850", "hus_700_500")}},
+            "d2m": {"root": str(inp), "pattern": "d2m_{yyyy}{mm}_*.nc", "layout": "latlon", "expected_records_per_day": expected_records_per_day,
+                    "dewpoint": {"huss": {"raw": "VAR_2D", "surface_pressure": {"pattern": "sp_{yyyy}{mm}_*.nc", "raw": "SP"}}}},
             "sp": {"root": str(inp), "pattern": "sp_{yyyy}{mm}_*.nc", "layout": "latlon", "expected_records_per_day": expected_records_per_day,
                    "direct": {"ps": {"raw": "SP"}}},
             "tcwv": {"root": str(inp), "pattern": "tcwv_{yyyy}{mm}_*.nc", "layout": "latlon", "direct": {"prw": {"raw": "TCWV"}}}}})
@@ -244,13 +260,15 @@ def test_missing_month_wrong_month_and_incomplete_records_are_failed_not_crashes
 N_COL, N_LEV = 4, 12
 
 
-def _model_dataset(tmp, hybrid):
+def _model_dataset(tmp, hybrid, profiles=False):
     """A SCREAM-like (stored pressure, (time, ncol, lev)) or E3SM-like (hybrid, (time, lev, ncol)) dataset of one month, noleap calendar.
 
     The humidity field is 0.01 * ln(p / 1e4) (linear in ln p), the relative humidity (a fraction in the SCREAM-like file, per cent in the
-    E3SM-like one) is 0.5 at all levels, and the last column has a surface pressure of 78000 Pa (850 hPa below the ground). Returns the Dataset."""
+    E3SM-like one) is 0.5 at all levels, and the last column has a surface pressure of 78000 Pa (850 hPa below the ground). With ``profiles``
+    the files also hold the interface coefficients and a 2 m humidity, and the config has the profiles (1000, 850, 500 hPa) and a layer mean.
+    Returns the Dataset."""
     tmp.mkdir(exist_ok=True)
-    (tmp / "variables.yaml").write_text((ROOT / "config" / "variables.yaml").read_text())
+    _write_variables(tmp, [1000, 850, 500])
     _write_yaml(tmp / "grids.yaml", {"data_root": str(tmp / "data"), "maps_dir": str(tmp / "maps"), "method": "bilinear",
                                      "target": {"name": "tgt", "generate": "latlon=18,36#lat_typ=uni#lon_typ=180_wst"},
                                      "sources": {"ne30pg2": {"scrip": "/none.nc"}}})
@@ -284,18 +302,39 @@ def _model_dataset(tmp, hybrid):
             v = ds.createVariable(name, "f4", ("time", "ncol"))
             v.units = units
             v[0] = vals
+        if profiles:
+            # Interfaces half-way between the mid-levels, from the top (0) to the surface (b = 1); 2 m humidity
+            b_int = np.concatenate([[0.0], 0.5 * (b[1:] + b[:-1]), [1.0]])
+            ds.createDimension("ilev", N_LEV + 1)
+            ds.createVariable("hyai", "f8", ("ilev",))[:] = 0.0
+            ds.createVariable("hybi", "f8", ("ilev",))[:] = b_int
+            v = ds.createVariable("QREFHT" if hybrid else "qv_2m", "f4", ("time", "ncol"))
+            v.units = "kg/kg"
+            v[0] = [0.011, 0.012, 0.013, 0.014]
         if hybrid:
             ds.createVariable("hyam", "f8", ("lev",))[:] = a
             ds.createVariable("hybm", "f8", ("lev",))[:] = b
             ds.createVariable("P0", "f8", ())[...] = 1e5
     pressure = {"hybrid": {"ps": "PS", "a": "hyam", "b": "hybm", "p0": "P0"}} if hybrid else {"field": "p_mid"}
     raw = (lambda e3sm, scream: e3sm if hybrid else scream)
+    extra = {}
+    if profiles:
+        ps_name = raw("PS", "ps")
+        pressure["interfaces"] = {"ps": ps_name, "a": "hyai", "b": "hybi", "p0": "P0" if hybrid else 100000.0}
+        extra = {"profile": {"hus": {"raw": raw("Q", "qv")}, "hur": ({"raw": "RELHUM"} if hybrid else {"raw": "RelativeHumidity", "scale": 100.0})},
+                 "layer_mean": {"hus_sfc850": {"raw": raw("Q", "qv")}}}
     cfg = _write_yaml(tmp / "model.yaml", {
         "name": "model", "label": "model-like", "period": {"start": "1995-01", "end": "1995-01"}, "calendar": "noleap", "grid": "ne30pg2",
         "streams": {"m": {"root": str(tmp), "pattern": "model_{yyyy}{mm}.nc", "layout": "ncol", "pressure": pressure,
                           "direct": {"prw": {"raw": raw("TMQ", "VapWaterPath")}, "ps": {"raw": raw("PS", "ps")}, "wap500": {"raw": raw("OMEGA500", "omega_at_500hPa")}},
                           "interpolate": {"hus850": {"raw": raw("Q", "qv"), "plev_hpa": 850},
                                           "hur500": ({"raw": "RELHUM", "plev_hpa": 500} if hybrid else {"raw": "RelativeHumidity", "plev_hpa": 500, "scale": 100.0})}}}})
+    if profiles:
+        data = yaml.safe_load(cfg.read_text())
+        stream = data["streams"]["m"]
+        stream.update(extra)
+        stream["direct"]["huss"] = {"raw": raw("QREFHT", "qv_2m")}
+        _write_yaml(cfg, data)
     return load_dataset(cfg)
 
 
@@ -322,3 +361,81 @@ def test_ncol_model_month_of_the_wrong_name_is_refused(tmp_path):
     (tmp_path / "model_199502.nc").write_bytes((tmp_path / "model_199501.nc").read_bytes())          # January data under the February name
     res = process_month(load_dataset(tmp_path / "model.yaml"), 1995, 2)
     assert res.status == "failed" and "starts" in res.message
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------
+# profiles, layer means and 2 m humidity through the pipeline
+# ---------------------------------------------------------------------------------------------------------------------------------
+@needs_nco
+def test_era5_like_profile_layer_means_and_dewpoint_humidity(era5_like):
+    """Native values against the analytic answers; 3-D fields survive regridding and the climatology; hus at 850 hPa equals hus850."""
+    remapper = Remapper(era5_like.map_path(), target_grid_file(era5_like), era5_like.common.valid_weight_fraction)
+    for month in (1, 2):
+        assert process_month(era5_like, 2007, month, overwrite=True).status == "written"
+        assert regrid_month(era5_like, remapper, 2007, month, overwrite=True).status == "written"
+    with netCDF4.Dataset(era5_like.native_path(2007, 1)) as ds:
+        lat = ds["lat"][:][:, None] * np.ones(SRC_LON.size)[None, :]
+        low, polar = np.abs(lat) <= 80, np.abs(lat) > 80
+        c = 1e-3 * (2.0 + np.cos(np.deg2rad(lat))) * 1.1                       # q = (k + 1) c on the levels 500, 850, 1000 hPa
+        hus = np.ma.filled(ds["hus"][0], np.nan)
+        assert ds["plev"][:].tolist() == [100000.0, 85000.0, 50000.0] and ds["hus"].dimensions == ("time", "plev", "lat", "lon")
+        # The mean surface pressure is 100150 Pa (80150 Pa poleward of 80 degrees): 1000 and 850 hPa are below the ground there
+        assert np.allclose(hus[0][low], 3 * c[low], rtol=1e-6) and np.isnan(hus[0][polar]).all() and np.isnan(hus[1][polar]).all()
+        assert np.allclose(hus[2], c, rtol=1e-6)
+        assert np.array_equal(hus[1], np.ma.filled(ds["hus850"][0], np.nan), equal_nan=True)
+        # Surface to 850 hPa: linear from 2c to 3c over 150 hPa, then 3c down to the surface 1.5 hPa below
+        sfc = np.ma.filled(ds["hus_sfc850"][0], np.nan)
+        assert np.allclose(sfc[low], (2.5 * c[low] * 15000 + 3 * c[low] * 150) / 15150, rtol=1e-6) and np.isnan(sfc[polar]).all()
+        # 700 to 500 hPa: linear from c (500) to 2c (850); where the ground is above 850 hPa the 500 hPa value is held down to it
+        mid = np.ma.filled(ds["hus_700_500"][0], np.nan)
+        assert np.allclose(mid[low], c[low] * (1 + 100.0 / 350.0), rtol=1e-6) and np.allclose(mid[polar], c[polar], rtol=1e-6)
+        # 2 m humidity: the mean over the four records of q(Td, sp), with Td 290 / 291 K and the surface pressure offsets 0 .. 300 Pa
+        from envmonthly.vertical import q_from_dewpoint
+
+        expected = np.mean([q_from_dewpoint(290.0 + i, 100000.0 + o) for i, o in ((0, 0.0), (1, 100.0), (0, 200.0), (1, 300.0))])
+        assert np.allclose(ds["huss"][0][low], expected, rtol=1e-6) and ds["huss"].n_records == 4 and "every record" in ds["huss"].method
+        assert ds["hus_sfc850"].layer == "surface to 850 hPa"
+    result = build_climatology(era5_like, (2007, 1), (2007, 2))
+    with netCDF4.Dataset(result["path"]) as clim, netCDF4.Dataset(era5_like.latlon_path(2007, 2)) as feb:
+        assert clim["hus"].shape == (12, 3, 18, 36) and clim["plev"][:].tolist() == [100000.0, 85000.0, 50000.0]
+        assert np.allclose(np.ma.filled(clim["hus"][1], np.nan), np.ma.filled(feb["hus"][0], np.nan), equal_nan=True)
+        assert np.array_equal(np.ma.filled(feb["hus"][0, 1], np.nan), np.ma.filled(feb["hus850"][0], np.nan), equal_nan=True)
+    assert check_compression(result["path"], names=era5_like.output_names()) == []
+
+
+def test_dewpoint_records_that_do_not_match_the_surface_pressure_are_refused(tmp_path):
+    """A dewpoint file whose times differ from those of the surface pressure fails the month with a message that says so."""
+    cfg = _era5_like_config(tmp_path / "c")
+    inp = tmp_path / "c" / "in"
+    with netCDF4.Dataset(inp / "d2m_200701_b.nc", "a") as ds:
+        ds["time"][:] = ds["time"][:] + 1
+    res = process_month(load_dataset(cfg), 2007, 1)
+    assert res.status == "failed" and "times of" in res.message
+
+
+@pytest.mark.parametrize("hybrid", [False, True], ids=["scream-like", "e3sm-like"])
+def test_ncol_model_profile_and_layer_means(tmp_path, hybrid):
+    """Model layers: the profile is exact for a field linear in ln(p), equals the single level at 850 hPa, and the layer mean weights the layers."""
+    ds = _model_dataset(tmp_path, hybrid, profiles=True)
+    res = process_month(ds, 1995, 1)
+    assert res.status == "written", res.message
+    ps = np.array([101000.0, 99000.0, 95000.0, 78000.0])
+    b_mid = np.linspace(0.01, 1.0, N_LEV)
+    p_mid = b_mid[:, None] * ps[None, :]
+    b_int = np.concatenate([[0.0], 0.5 * (b_mid[1:] + b_mid[:-1]), [1.0]])
+    p_int = b_int[:, None] * ps[None, :]
+    with netCDF4.Dataset(ds.native_path(1995, 1)) as out:
+        hus = np.ma.filled(out["hus"][0], np.nan)                              # (plev, ncol) for the levels 1000, 850, 500
+        for k, level in enumerate((100000.0, 85000.0, 50000.0)):
+            inside = (level <= p_mid[-1]) & (level >= p_mid[0])
+            assert np.allclose(hus[k][inside], 0.01 * np.log(level / 1e4), rtol=1e-6) and np.isnan(hus[k][~inside]).all()
+        assert np.array_equal(hus[1], np.ma.filled(out["hus850"][0], np.nan), equal_nan=True)
+        assert np.allclose(np.ma.filled(out["hur"][0, 2], np.nan), 50.0)
+        # Layer surface -> 850 hPa: the weights are the overlaps of the model layers with [850 hPa, ps]
+        sfc = np.ma.filled(out["hus_sfc850"][0], np.nan)
+        for col in range(3):
+            weight = np.clip(np.minimum(p_int[1:, col], ps[col]) - np.maximum(p_int[:-1, col], 85000.0), 0, None)
+            assert sfc[col] == pytest.approx(float((weight * 0.01 * np.log(p_mid[:, col] / 1e4)).sum() / weight.sum()), rel=1e-6)
+        assert np.isnan(sfc[3])                                                # column 3: the surface is above 850 hPa
+        assert np.allclose(out["huss"][0], [0.011, 0.012, 0.013, 0.014])
+    assert check_compression(ds.native_path(1995, 1), names=ds.output_names()) == []

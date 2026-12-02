@@ -172,7 +172,12 @@ success), and the parent assembles the year into one file. Rows without a snapsh
   12-16 (613 and 306 duplicate times; RH850, omega500 and liquid precipitation of the 3-h files are identical at the shared times on the three days compared). CTL 2003-01-09 is partly written (5 of 8 and 2 of 4 records), so 3 + 2 snapshots are
   missing. TUNE has no duplicate time: its extra file of 1995-04-01 `-00000` holds only the 00:00 record. All monthly files are complete (no empty month, unlike the 3-km CTL).
 * E3SM: no `RH500` (derived from T500 + Q500 for the 25-km), no `Q500` for the 100-km (so no `rh500` there). Track longitudes are unwrapped (-207 ... 212), which only matters for code that assumes -180 ... 180.
-* ERA5: `R` is relative humidity over mixed phase (IFS), the models use liquid water only, so `rh500` differs by definition at 500 hPa.
+* Relative humidity (corrected 2026-11-30; an earlier version of this line said the models use liquid water only, which is wrong): ERA5 `R`, SCREAM
+  `RelativeHumidity` and E3SM `RELHUM` all use saturation over water above 0 C and over ice at cold temperatures. Checked by recomputing RH from each source's
+  own temperature and humidity (monthly means, 145-155E 0-10N, one July): at -30 C and colder the stored value is within about 1 %-point of the value over
+  ice (at -53 C 66.8 against 66.5 over ice and 40.6 over water for the 13-km run). They differ in how they pass from water to ice between 0 and about -20 C
+  (about 600-400 hPa). One exception in this product: the **25-km along-track `rh500` is derived from `Q500` and `T500` over liquid water**
+  (`mcsenv.derive.rh_from_q`), unlike the model's own `RELHUM` (in that check 73.9 over water against 74.5 stored at 500 hPa, -5 C).
 
 ## Composites by land / ocean with the robust-MCS selection (notebook)
 
@@ -197,7 +202,8 @@ split_merge='status', ocean_rule='sum', duration_pct=None`) the functions reprod
 
 ## Data on CFS (inventory, copy of 2026-11-23; the two sources of 2010-2020 added on 2026-11-28, the two 13-km sources on 2026-11-30)
 
-The processed near-storm environment is archived on CFS in `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/mcs_env/<source>/` (45 Parquet files, 3.62 GB, on 2026-11-23, plus 24 files, 3.64 GB, of the two sources of 2010-2020 on 2026-11-28, plus 24 files, 1.91 GB, of the two 13-km sources on 2026-11-30; group m1867). It is a plain copy of the pscratch production folder
+The processed near-storm environment is archived on CFS in `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/mcs_env/<source>/` (45 Parquet files, 3.62 GB, on 2026-11-23, plus 24 files, 3.64 GB, of the two sources of 2010-2020 on 2026-11-28, plus 24 files, 1.91 GB, of the two 13-km sources on 2026-11-30, plus the 603 MB GSMaP combined file of 2010-2017 on 2026-11-30, which the record notebook
+`compare_mcs_env_gsmap_imerg_2010_2017.ipynb` reads from pscratch; group m1867). It is a plain copy of the pscratch production folder
 `$SCRATCH/mcs_env` (`rsync -rt`, nothing deleted); a full-checksum dry run (`rsync -rcn`) reports no difference and the byte count agrees. Same file names as on pscratch; per source one file per year,
 `mcs_env_<source>_<year>.parquet`, and one combined file `mcs_env_<source>_tropics_<first>_<last>.parquet` (what the composite notebook reads). Version 1.1.0 of the code, circle diameters 200 / 400 / 600 km,
 nominal relative-time grid from -24 h (columns and units: "Output file" above).
@@ -227,6 +233,8 @@ The monthly maps (`monthly/`) are in `/global/cfs/cdirs/m1867/zfeng/SCREAM-decad
 
 ## Monthly-mean environment maps (1 degree)
 
-`monthly/` makes the map companion of this product: monthly-mean `prw`, `hus850`, `hur500`, `wap500` (CMIP names) of ERA5 and the SCREAM / E3SM runs on a global
-1 degree grid, 12-month climatologies, and the notebook `../Notebooks/mcs_resolution/plot_global_env_climo_scream_e3sm_obs.ipynb` (ERA5 and model-minus-ERA5 maps, 60S-60N). One
-config file per dataset, shared code in `monthly/envmonthly/`; see `monthly/README.md`.
+`monthly/` makes the map companion of this product: monthly-mean `prw`, `hus850`, `hur500`, `wap500`, the humidity profiles `hus` / `hur` (1000-100 hPa),
+2 m humidity and humidity layer means (CMIP names) of ERA5 and the SCREAM / E3SM runs on a global 1 degree grid, 12-month climatologies, and the notebooks
+`../Notebooks/mcs_resolution/plot_global_env_climo_scream_e3sm_obs.ipynb` (ERA5 and model-minus-ERA5 maps, 60S-60N, all seasons) and
+`plot_env_climo_profiles_scream_e3sm_obs.ipynb` (Qv and RH profiles of tropical boxes). One config file per dataset, shared code in `monthly/envmonthly/`;
+see `monthly/README.md`.

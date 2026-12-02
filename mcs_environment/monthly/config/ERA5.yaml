@@ -20,6 +20,13 @@ streams:
     layout: latlon
     plev_select:
       hus850: {raw: Q, plev_hpa: 850, mask_below_ground: ps}      # kg kg-1
+    profile:
+      hus: {raw: Q, mask_below_ground: ps}                        # kg kg-1, the levels of variables.yaml
+    # Layer means from the pressure levels and the monthly-mean surface pressure (the ground is the bottom of the lowest layer)
+    layer_mean:
+      hus_sfc850:  {raw: Q, mask_below_ground: ps}
+      hus_850_700: {raw: Q, mask_below_ground: ps}
+      hus_700_500: {raw: Q, mask_below_ground: ps}
 
   # Monthly means of R (relative humidity: mixed phase in ERA5, liquid only in the models)
   r_monthly:
@@ -28,6 +35,8 @@ streams:
     layout: latlon
     plev_select:
       hur500: {raw: R, plev_hpa: 500, mask_below_ground: ps}      # %
+    profile:
+      hur: {raw: R, mask_below_ground: ps}                        # %
 
   # There is no monthly W: the daily files of hourly W (37 levels per record) are averaged. This is the copy on pscratch (2006-12 .. 2018-01).
   w_hourly:
@@ -46,6 +55,15 @@ streams:
     expected_records_per_day: 24
     direct:
       prw: {raw: TCWV}                                            # kg m-2
+
+  # 2 m specific humidity: ERA5 stores the 2 m dewpoint; q is computed from every hourly dewpoint and surface pressure, then averaged
+  dewpoint_hourly:
+    root: /global/cfs/projectdirs/m3522/cmip6/ERA5/e5.oper.an.sfc
+    pattern: "{yyyy}{mm}/e5.oper.an.sfc.128_168_2d.ll025sc.*.nc"
+    layout: latlon
+    expected_records_per_day: 24
+    dewpoint:
+      huss: {raw: VAR_2D, surface_pressure: {pattern: "{yyyy}{mm}/e5.oper.an.sfc.128_134_sp.ll025sc.*.nc", raw: SP}}   # kg kg-1
 
   # Hourly surface pressure: monthly mean, used for the below-ground mask and written as `ps`
   sp_hourly:

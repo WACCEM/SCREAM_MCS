@@ -43,7 +43,8 @@ def build_climatology(ds_cfg, start, end):
             continue
         with netCDF4.Dataset(path) as ds:
             if grid is None:
-                grid = {"kind": "latlon", "lat": np.asarray(ds["lat"][:], dtype=np.float64), "lon": np.asarray(ds["lon"][:], dtype=np.float64)}
+                grid = {"kind": "latlon", "lat": np.asarray(ds["lat"][:], dtype=np.float64), "lon": np.asarray(ds["lon"][:], dtype=np.float64),
+                        "plev": np.asarray(ds["plev"][:], dtype=np.float64) if "plev" in ds.variables else None}
                 meta = {n: {k: ds[n].getncattr(k) for k in ds[n].ncattrs() if k not in ("_FillValue", "missing_value") + MONTH_ATTRS} for n in names}
                 gattrs = {k: ds.getncattr(k) for k in ds.ncattrs() if k in ("dataset", "source_grid", "regrid_method", "regrid_map")}
             for n in names:

@@ -37,3 +37,49 @@ ps:
   standard_name: surface_air_pressure
   units: "Pa"
   valid_range: [45000.0, 110000.0]
+
+# ---------------------------------------------------------------------------------------------------------------------------------
+# Humidity profiles, near-surface humidity and layer means (added 2026-11-30)
+#   plev_list_hpa  a 3-D variable on these pressure levels (the ERA5 levels from 1000 to 100 hPa); all 3-D variables share one list
+#   layer_hpa      [bottom, top] of a layer mean (pressure-weighted, above-ground part only); bottom "surface" = the surface pressure
+# ---------------------------------------------------------------------------------------------------------------------------------
+hus:
+  long_name: "Specific Humidity"
+  standard_name: specific_humidity
+  units: "1"
+  plev_list_hpa: &plev_hpa [1000, 975, 950, 925, 900, 875, 850, 825, 800, 775, 750, 700, 650, 600, 550, 500, 450, 400, 350, 300, 250, 225, 200, 175, 150, 125, 100]
+  valid_range: [0.0, 0.035]
+
+hur:
+  long_name: "Relative Humidity"
+  standard_name: relative_humidity
+  units: "%"
+  plev_list_hpa: *plev_hpa
+  valid_range: [-20.0, 200.0]     # RH over ice can exceed 100 % at cold levels; ERA5 monthly values can be slightly negative aloft
+
+huss:
+  long_name: "Near-Surface (2 m) Specific Humidity"
+  standard_name: specific_humidity
+  units: "1"
+  valid_range: [0.0, 0.035]
+
+hus_sfc850:
+  long_name: "Specific Humidity, Pressure-Weighted Mean from the Surface to 850 hPa"
+  standard_name: specific_humidity
+  units: "1"
+  layer_hpa: [surface, 850]
+  valid_range: [0.0, 0.035]
+
+hus_850_700:
+  long_name: "Specific Humidity, Pressure-Weighted Mean from 850 to 700 hPa"
+  standard_name: specific_humidity
+  units: "1"
+  layer_hpa: [850, 700]
+  valid_range: [0.0, 0.03]
+
+hus_700_500:
+  long_name: "Specific Humidity, Pressure-Weighted Mean from 700 to 500 hPa"
+  standard_name: specific_humidity
+  units: "1"
+  layer_hpa: [700, 500]
+  valid_range: [0.0, 0.025]

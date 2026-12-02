@@ -13,13 +13,24 @@ streams:
     layout: ncol
     # Hybrid sigma-pressure levels: p = a * p0 + b * ps. The monthly-mean level pressure is exactly the monthly mean of the instantaneous
     # pressures when ps is the monthly-mean surface pressure.
-    pressure: {hybrid: {ps: PS, a: hyam, b: hybm, p0: P0}}
+    pressure: {hybrid: {ps: PS, a: hyam, b: hybm, p0: P0}, interfaces: {ps: PS, a: hyai, b: hybi, p0: P0}}
 
     direct:
       prw: {raw: TMQ}                       # kg m-2
       ps:  {raw: PS}                        # Pa
+      huss: {raw: QREFHT}                   # kg kg-1, 2 m
 
     interpolate:
       hus850: {raw: Q, plev_hpa: 850}       # kg kg-1
       hur500: {raw: RELHUM, plev_hpa: 500}  # already %; the monthly mean of the model's RH (same meaning as ERA5 R and SCREAM RelativeHumidity)
       wap500: {raw: OMEGA, plev_hpa: 500}   # Pa s-1
+
+    # 3-D fields on the pressure levels of variables.yaml (hus, hur)
+    profile:
+      hus: {raw: Q}                         # kg kg-1
+      hur: {raw: RELHUM}                    # %
+    # Layer means (variables.yaml: layer_hpa), pressure-weighted over the model layers, above the ground only
+    layer_mean:
+      hus_sfc850:  {raw: Q}
+      hus_850_700: {raw: Q}
+      hus_700_500: {raw: Q}

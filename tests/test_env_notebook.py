@@ -1,4 +1,4 @@
-"""Tests of the functions of ``Notebooks/mcs_resolution/plot_global_env_climo_scream_e3sm_obs.ipynb``: the ERA5 interannual band of the zonal mean and the two fill styles of the maps.
+"""Tests of the functions of ``Notebooks/mcs_resolution/plot_global_env_climo_scream_e3sm_obs.ipynb``: the ERA5 interannual band of the zonal mean, the two fill styles of the maps, and the choice of the variables.
 
 The notebook is self-contained, so the tests run its cells tagged ``functions`` / ``config`` (imports, configuration, function definitions: no cell that reads data)
 and call the functions on small synthetic fields in which the answer is recomputed with plain numpy.
@@ -12,6 +12,7 @@ from pathlib import Path
 
 import matplotlib
 import numpy as np
+import pandas as pd
 import pytest
 import xarray as xr
 
@@ -132,18 +133,67 @@ def test_obs_zonal_band_refuses_wrong_arguments(nb, months):
         nb["obs_zonal_band"](variables, {}, str(folder), (2007, 2008), xr.DataArray(LAT[(LAT >= -50) & (LAT <= 50)]), obs_lon)
 
 
-def test_close_global_grid_adds_one_cyclic_column_at_each_side(nb):
-    """A global grid gets the last column in front (lon - 360) and the first at the end (lon + 360); a regional grid is not changed."""
+def test_center_grid_centres_sorts_and_closes_at_the_edge(nb):
+    """Longitudes relative to the map center, increasing, closed at exactly +-180 with the value across the edge; a regional grid is not closed."""
     lon = np.arange(-179.5, 180.0, 1.0)
     values = np.arange(3 * lon.size, dtype=float).reshape(3, lon.size)
-    lon_c, values_c = nb["close_global_grid"](lon, values)
-    assert lon_c.size == lon.size + 2 and lon_c[0] == -180.5 and lon_c[-1] == 180.5 and np.array_equal(lon_c[1:-1], lon)
-    assert np.array_equal(values_c[:, 0], values[:, -1]) and np.array_equal(values_c[:, -1], values[:, 0]) and np.array_equal(values_c[:, 1:-1], values)
-    regional_lon, regional_values = lon[100:200], values[:, 100:200]
-    same_lon, same_values = nb["close_global_grid"](regional_lon, regional_values)
-    assert same_lon is regional_lon and same_values is regional_values
-    # A 0..359 grid is global as well
-    assert nb["close_global_grid"](np.arange(0.0, 360.0, 1.0), np.zeros((2, 360)))[0].size == 362
+    rel, out = nb["center_grid"](lon, values, 225.0)
+    assert rel[0] == -180.0 and rel[-1] == 180.0 and np.all(np.diff(rel) > 0) and rel.size == lon.size + 2
+    # Every inner column is the column of its longitude; the edge is half-way between the columns at 44.5 and 45.5 degrees
+    for k in (1, 100, 360):
+        column = np.where(np.isclose((lon - 225.0 + 180.0) % 360.0 - 180.0, rel[k]))[0][0]
+        assert np.array_equal(out[:, k], values[:, column])
+    east, west = np.where(lon == 44.5)[0][0], np.where(lon == 45.5)[0][0]
+    assert np.allclose(out[:, 0], 0.5 * (values[:, east] + values[:, west])) and np.array_equal(out[:, 0], out[:, -1])
+    rel, out = nb["center_grid"](lon[100:200], values[:, 100:200], 0.0)
+    assert rel.size == 100 and np.array_equal(rel, lon[100:200]) and np.array_equal(out, values[:, 100:200])
+
+
+def _synthetic_bias_map(seed):
+    """Blobs of both signs on a near-zero background with fine structure and holes (like a bias map with ground masked), 1 degree, 60S-60N."""
+    rng = np.random.default_rng(seed)
+    lat, lon = np.arange(-59.5, 60.0, 1.0), np.arange(-179.5, 180.0, 1.0)
+    la, lo = np.meshgrid(lat, lon, indexing="ij")
+    out = np.zeros(la.shape)
+    for _ in range(60):
+        y, x = rng.uniform(-50, 50), rng.uniform(-180, 180)
+        dx = (lo - x + 180) % 360 - 180
+        out += rng.choice([-1, 1]) * rng.uniform(1, 4) * np.exp(-((la - y) / rng.uniform(3, 10)) ** 2 - (dx / rng.uniform(5, 30)) ** 2)
+    out += rng.normal(0, 0.35, out.shape) * (rng.random(out.shape) < 0.15)
+    for _ in range(40):
+        y, x = rng.integers(0, lat.size - 6), rng.integers(0, lon.size - 10)
+        out[y:y + rng.integers(1, 6), x:x + rng.integers(1, 10)] = np.nan
+    return xr.DataArray(out, coords={"lat": lat, "lon": lon}, dims=("lat", "lon"))
+
+
+def test_filled_contours_do_not_drop_areas_of_the_map(nb):
+    """Regression (2026-11-30): with the former transformation by Cartopy, large filled polygons of this map were missing (38 % of the map white).
+
+    Every pixel that the block drawing colors must be colored by the filled contours as well (a few edge pixels excepted).
+    """
+    import io
+
+    import cartopy.crs as ccrs
+    import matplotlib.pyplot as plt
+    from PIL import Image
+
+    field = _synthetic_bias_map(107)
+    levels = [-4, -3, -2, -1.5, -1, -0.5, 0.5, 1, 1.5, 2, 3, 4]
+    cmap = nb["get_cmap"]("BrBG")
+    norm = matplotlib.colors.BoundaryNorm(levels, ncolors=cmap.N, extend="both")
+    pixels = {}
+    for style in ("pcolormesh", "contourf"):
+        proj = ccrs.Robinson(central_longitude=225)
+        fig = plt.figure(figsize=(5, 2.4), dpi=80)
+        ax = fig.add_axes([0, 0, 1, 1], projection=proj)
+        nb["draw_map_panel"](ax, field, norm, cmap, proj, ccrs.PlateCarree(), fill_style=style)
+        buffer = io.BytesIO()
+        fig.savefig(buffer, format="png")
+        plt.close(fig)
+        pixels[style] = np.asarray(Image.open(buffer).convert("RGB"))
+    white = {k: (v == 255).all(axis=2) for k, v in pixels.items()}
+    colored = ~white["pcolormesh"]
+    assert (white["contourf"] & colored).sum() / colored.sum() < 0.02
 
 
 def _pixel_at(fig, ax, proj, data_proj, lon, lat):
@@ -156,7 +206,7 @@ def _pixel_at(fig, ax, proj, data_proj, lon, lat):
 
 
 def test_draw_map_panel_fill_styles(nb):
-    """contourf returns a QuadContourSet and pcolormesh a QuadMesh; both color the date line (no gap: the cyclic columns of contourf); an unknown style is refused."""
+    """contourf returns a QuadContourSet and pcolormesh a QuadMesh; both color the date line (no gap in the middle of the map); an unknown style is refused."""
     import cartopy.crs as ccrs
     import matplotlib.pyplot as plt
     proj, data_proj = ccrs.Robinson(central_longitude=225), ccrs.PlateCarree()
@@ -255,3 +305,40 @@ def test_zonal_legend_is_aligned_with_the_colorbar_and_touches_no_line(nb, ncol_
     assert len({round(t.get_window_extent(renderer).x0) for t in texts}) == ncol_legend
     assert nb["extend_ylim_for_legend"](ax_z, legend, lines) == 0
     plt.close(fig)
+
+
+def _humidity_climo(scale_month=True):
+    """A synthetic 12-month climatology with a 2-D variable and a 3-D humidity on two levels (plev in Pa), on a tiny grid."""
+    lat, lon = np.array([-0.5, 0.5]), np.array([10.5, 11.5, 12.5])
+    time = pd.date_range("2000-01-01", periods=12, freq="MS") + pd.Timedelta(days=14)
+    month = np.arange(1, 13, dtype=float)[:, None, None, None]
+    hus = np.concatenate([month * 1e-3, month * 2e-3], axis=1) * np.ones((12, 2, lat.size, lon.size))
+    return xr.Dataset({"hus": (("time", "plev", "lat", "lon"), hus), "huss": (("time", "lat", "lon"), hus[:, 0] * 3)},
+                      coords={"time": time, "plev": [92500.0, 70000.0], "lat": lat, "lon": lon})
+
+
+def test_a_level_of_a_3d_variable_is_picked_by_the_variable_entry(nb):
+    """select_field picks the level of a 3-D variable (hPa -> Pa); compute_fields uses it; a 3-D variable without a level is refused."""
+    ds = _humidity_climo()
+    assert np.allclose(nb["select_field"](ds, dict(var="hus", level=700)).values, ds["hus"].values[:, 1])
+    assert np.allclose(nb["select_field"](ds, dict(var="huss")).values, ds["huss"].values)
+    with pytest.raises(ValueError):
+        nb["select_field"](ds, dict(var="hus"))
+    with pytest.raises(KeyError):
+        nb["select_field"](ds, dict(var="hus", level=850))
+    variables = {"a": dict(var="hus", level=925, scale=1000.0), "b": dict(var="hus", level=700, scale=1000.0)}
+    fields = nb["compute_fields"]({"obs": ds}, variables, "JJA")
+    assert np.allclose(fields["a"]["obs"].values, 7.0) and np.allclose(fields["b"]["obs"].values, 14.0)
+
+
+def test_the_new_humidity_variables_of_the_configuration(nb):
+    """Every variable to plot has levels, a bias color scale symmetric about zero and, for 925 / 700 / 500 hPa, the level of the 3-D humidity."""
+    variables = nb["VARIABLES"]
+    plot = nb["VARIABLES_TO_PLOT"]
+    assert set(nb["OVERVIEW_VARIABLES"]) <= set(plot) and {"huss", "hus925", "hus700", "hus500", "hus_sfc850", "hus_850_700", "hus_700_500"} <= set(plot)
+    assert [(variables[k]["var"], variables[k]["level"]) for k in ("hus925", "hus700", "hus500")] == [("hus", 925), ("hus", 700), ("hus", 500)]
+    for key in plot:
+        bias = np.array(variables[key]["bias_levels"], dtype=float)
+        assert np.all(np.diff(bias) > 0) and np.allclose(bias, -bias[::-1]), key
+        assert np.all(np.diff(np.array(variables[key]["levels"], dtype=float)) > 0), key
+    assert nb["SEASONS"] == ["ANN", "DJF", "MAM", "JJA", "SON"] and nb["inline_seasons"] == ["ANN"]

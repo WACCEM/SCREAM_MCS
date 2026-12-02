@@ -168,7 +168,9 @@ def test_check_file_month_refuses_an_empty_file(tmp_path):
 def test_the_shipped_configs_load(name):
     """Every dataset config of the product is valid and defines the expected CMIP names."""
     ds = load_dataset(CONFIG / f"{name}.yaml")
-    assert set(ds.output_names()) == {"prw", "hus850", "hur500", "wap500", "ps"}
+    assert set(ds.output_names()) == {"prw", "hus850", "hur500", "wap500", "ps", "huss", "hus", "hur", "hus_sfc850", "hus_850_700", "hus_700_500"}
+    assert ds.names_3d() == [n for n in ds.output_names() if n in ("hus", "hur")] and len(ds.plev_pa()) == 27
+    assert ds.plev_pa()[0] == 100000.0 and ds.plev_pa()[-1] == 10000.0
     assert ds.map_path().name == f"map_{ds.grid}_to_g1deg_bilinear.nc"
     assert ds.months()[0] == ds.start and ds.months()[-1] == ds.end
 
@@ -184,7 +186,11 @@ def test_known_missing_months_are_part_of_the_config():
 def test_the_groups_say_how_a_variable_is_obtained():
     """direct / interpolate / plev_select are kept as the method of each variable."""
     methods = {v.name: v.method for v in load_dataset(CONFIG / "25km.yaml").variables}
-    assert methods == {"prw": "direct", "ps": "direct", "hus850": "interpolate", "hur500": "interpolate", "wap500": "interpolate"}
+    assert methods == {"prw": "direct", "ps": "direct", "huss": "direct", "hus850": "interpolate", "hur500": "interpolate", "wap500": "interpolate",
+                       "hus": "profile", "hur": "profile", "hus_sfc850": "layer_mean", "hus_850_700": "layer_mean", "hus_700_500": "layer_mean"}
+    era5 = {v.name: v for v in load_dataset(CONFIG / "ERA5.yaml").variables}
+    assert era5["huss"].method == "dewpoint" and era5["huss"].surface_pressure["raw"] == "SP"
+    assert era5["hus_sfc850"].layer == (None, 850.0) and era5["hus_700_500"].layer == (700.0, 500.0)
     assert {v.name: v.method for v in load_dataset(CONFIG / "100km.yaml").variables}["wap500"] == "direct"
     assert {v.name: v.method for v in load_dataset(CONFIG / "ERA5.yaml").variables}["wap500"] == "plev_select"
 
@@ -211,6 +217,15 @@ def _edited_config(tmp_path, edit):
     (lambda r: r["streams"]["monthly"].update({"pattern": "file.nc"}), "pattern needs"),
     (lambda r: r["streams"]["monthly"]["interpolate"]["hur500"].update({"mask_below_ground": "nothing"}), "mask_below_ground"),
     (lambda r: r.update({"known_missing_months": ["1995-13"]}), "known_missing_months"),
+    (lambda r: r["streams"]["monthly"]["profile"].update({"huss": {"raw": "x"}}), "needs plev_list_hpa|defined in"),
+    (lambda r: (r["streams"]["monthly"]["profile"].pop("hus"), r["streams"]["monthly"]["direct"].update({"hus": {"raw": "x"}})), "belongs to the group profile"),
+    (lambda r: (r["streams"]["monthly"]["layer_mean"].pop("hus_sfc850"), r["streams"]["monthly"]["interpolate"].update({"hus_sfc850": {"raw": "x", "plev_hpa": 850}})),
+     "belongs to the group layer_mean"),
+    (lambda r: r["streams"]["monthly"]["pressure"].pop("interfaces"), "needs pressure 'interfaces'"),
+    (lambda r: r["streams"]["monthly"]["layer_mean"]["hus_sfc850"].update({"mask_below_ground": "ps"}), "has no mask_below_ground"),
+    (lambda r: r["streams"]["monthly"]["direct"].update({"huss": {"raw": "x", "surface_pressure": {"pattern": "p", "raw": "SP"}}}), "belongs to the group dewpoint"),
+    (lambda r: (r["streams"]["monthly"]["direct"].pop("huss"), r["streams"]["monthly"].update({"dewpoint": {"huss": {"raw": "x", "surface_pressure": {"pattern": "p", "raw": "SP"}}}})),
+     "dewpoint needs layout latlon"),
 ])
 def test_config_errors_name_the_problem(tmp_path, edit, text):
     """A wrong configuration is refused with a message that names the dataset and the key."""
@@ -395,3 +410,131 @@ def test_source_grid_check(tmp_path):
         check_source_grid({"lat": same["lat"][::-1], "lon": same["lon"][::-1]}, str(src), "ncol")
     with pytest.raises(ValueError):
         check_source_grid({"lat": same["lat"][:3], "lon": same["lon"][:3]}, str(src), "ncol")
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------
+# profiles, layer means and 2 m humidity
+# ---------------------------------------------------------------------------------------------------------------------------------
+def test_interp_to_levels_is_interp_to_plev_level_by_level():
+    """The profile uses exactly the single-level interpolation (so hus at 850 hPa equals hus850)."""
+    pres, _ = _columns(n_lev=25, n_col=40, seed=5)
+    field = np.random.default_rng(6).normal(size=pres.shape)
+    levels = [100000.0, 85000.0, 50000.0, 10000.0]
+    out = vertical.interp_to_levels(field, pres, levels)
+    assert out.shape == (4, 40)
+    for k, p in enumerate(levels):
+        assert np.array_equal(out[k], vertical.interp_to_plev(field, pres, p), equal_nan=True)
+
+
+def _brute_force_mean(q_of_p, top, low, n=20001):
+    """Mean of q_of_p(p) over [top, low] by the midpoint rule on n slices."""
+    edges = np.linspace(top, low, n)
+    return float(np.mean(q_of_p(0.5 * (edges[1:] + edges[:-1]))))
+
+
+@pytest.mark.parametrize("bottom, top", [(None, 85000.0), (85000.0, 70000.0), (70000.0, 50000.0)])
+def test_layer_mean_of_model_layers_equals_a_brute_force_integration(bottom, top):
+    """Model layers are slabs between interfaces; the mean weights each by its overlap with the above-ground part of the layer."""
+    rng = np.random.default_rng(11)
+    ps = np.array([101500.0, 99000.0, 84000.0, 78000.0, 65000.0, 45000.0])
+    bi = np.linspace(0.0, 1.0, 31) ** 1.5
+    pint = vertical.hybrid_pressure(np.full(31, 200.0) * (1.0 - bi), bi, 1.0, ps)        # top interface 200 Pa, bottom = ps
+    q = rng.uniform(0.001, 0.02, (30, ps.size))
+    out = vertical.layer_mean_model(q, pint, bottom, top)
+    for c in range(ps.size):
+        low = ps[c] if bottom is None else min(bottom, ps[c])
+        if low <= top:
+            assert np.isnan(out[c])
+            continue
+        step = lambda p: q[np.clip(np.searchsorted(pint[:, c], p) - 1, 0, 29), c]
+        assert out[c] == pytest.approx(_brute_force_mean(step, top, low), rel=2e-3)
+    # A constant field has that value wherever the layer reaches above the ground
+    const = vertical.layer_mean_model(np.full_like(q, 0.007), pint, bottom, top)
+    assert np.allclose(const[np.isfinite(const)], 0.007, rtol=1e-12) and np.array_equal(np.isnan(const), np.isnan(out))
+
+
+@pytest.mark.parametrize("bottom, top", [(None, 85000.0), (85000.0, 70000.0), (70000.0, 50000.0)])
+def test_layer_mean_of_pressure_levels_equals_a_brute_force_integration(bottom, top):
+    """Linear in p between levels above the ground; the lowest one above the ground is held down to the surface; levels below are never used."""
+    rng = np.random.default_rng(12)
+    plev = 100.0 * np.array([1000, 975, 950, 925, 900, 875, 850, 825, 800, 775, 750, 700, 650, 600, 550, 500, 450], dtype=float)
+    ps = np.array([101500.0, 100000.0, 99000.0, 86000.0, 84000.0, 76000.0, 69000.0, 52000.0, 49000.0])
+    q = rng.uniform(0.001, 0.02, (plev.size, ps.size))
+    out = vertical.layer_mean_plev(q, plev, ps, bottom, top)
+    for c in range(ps.size):
+        low = ps[c] if bottom is None else min(bottom, ps[c])
+        if low <= top:
+            assert np.isnan(out[c])
+            continue
+        above = plev <= ps[c]
+        x, y = plev[above][::-1], q[above, c][::-1]                          # ascending pressure; np.interp holds the end values
+        assert out[c] == pytest.approx(_brute_force_mean(lambda p: np.interp(p, x, y), top, low), rel=1e-6)
+        # The values below the ground do not matter
+        spoiled = q.copy()
+        spoiled[~above, c] = 99.0
+        assert vertical.layer_mean_plev(spoiled, plev, ps, bottom, top)[c] == pytest.approx(out[c], rel=1e-12)
+    # The order of the levels does not matter, and 2-D cell arrays work
+    assert np.allclose(vertical.layer_mean_plev(q[::-1], plev[::-1], ps, bottom, top), out, equal_nan=True)
+    two_d = vertical.layer_mean_plev(q.reshape(plev.size, 3, 3), plev, ps.reshape(3, 3), bottom, top)
+    assert np.allclose(two_d.ravel(), out, equal_nan=True)
+    with pytest.raises(ValueError):
+        vertical.layer_mean_plev(q[:5], plev[:5], ps, bottom, top)
+
+
+def test_humidity_from_dewpoint():
+    """A hand-computed value (Td 20 C at 1013.25 hPa: 14.46 g/kg), saturation formulas agree within 0.5 %, NaN stays NaN."""
+    q = vertical.q_from_dewpoint(293.15, 101325.0)
+    es = 611.21 * np.exp(17.502 * 19.99 / 260.96)
+    assert q == pytest.approx(0.621981 * es / (101325.0 - 0.378019 * es), rel=1e-5) and q == pytest.approx(0.014464, rel=2e-3)
+    sys.path.insert(0, str(ROOT.parent))
+    from mcsenv.derive import qsat_liquid
+
+    for t in (263.15, 283.15, 303.15):
+        assert vertical.q_from_dewpoint(t, 100000.0) == pytest.approx(float(qsat_liquid(t, 100000.0)), rel=5e-3)
+    assert np.isnan(vertical.q_from_dewpoint(np.nan, 1e5)) and np.isnan(vertical.q_from_dewpoint(290.0, np.nan))
+
+
+@pytest.mark.parametrize("kind", ["ncol", "latlon"])
+def test_writer_stores_3d_variables_with_a_pressure_axis(tmp_path, kind):
+    """3-D fields get the dimensions (time, plev, space), one chunk per level, the plev axis in Pa and the fill value."""
+    space = (5000,) if kind == "ncol" else (60, 90)
+    grid = {"kind": kind, "lat": np.linspace(-80, 80, space[0]), "lon": np.linspace(0, 350, space[-1]), "plev": np.array([100000.0, 50000.0, 10000.0])}
+    data = np.random.default_rng(2).normal(size=(1, 3) + space).astype("f4")
+    data[0, 0].flat[:7] = np.nan
+    path = tmp_path / "p.nc"
+    write_env_file(path, grid, {"hus": data, "ps": data[:, 1]}, {"hus": {"units": "1"}, "ps": {"units": "Pa"}},
+                   {"values": [1.0], "bounds": [[0.0, 2.0]], "calendar": "noleap"}, {})
+    assert check_compression(path, names=["hus", "ps"]) == []
+    with netCDF4.Dataset(path) as ds:
+        assert ds["hus"].dimensions == ("time", "plev") + (("ncol",) if kind == "ncol" else ("lat", "lon"))
+        assert ds["plev"].units == "Pa" and ds["plev"].positive == "down" and ds["plev"][:].tolist() == [100000.0, 50000.0, 10000.0]
+        assert ds["hus"].chunking() == [1, 1] + list(space) and ds["ps"].dimensions[0] == "time" and "plev" not in ds["ps"].dimensions
+        assert np.allclose(np.ma.filled(ds["hus"][:], np.nan), data, equal_nan=True)
+    with pytest.raises(ValueError):
+        write_env_file(tmp_path / "q.nc", {**grid, "plev": None}, {"hus": data}, {"hus": {}}, {"values": [1.0], "calendar": "noleap"}, {})
+
+
+def test_latlon_reader_returns_level_stacks_for_profiles_and_layer_means(tmp_path):
+    """A profile reads the listed levels in their order; a layer mean reads from the ground to the first level at or above the layer top."""
+    from envmonthly.config import VarSpec
+
+    path = tmp_path / "q.nc"
+    levels = [400.0, 500.0, 700.0, 850.0, 1000.0]
+    with netCDF4.Dataset(path, "w") as ds:
+        for name, size in (("time", 1), ("level", 5), ("latitude", 2), ("longitude", 3)):
+            ds.createDimension(name, size)
+        ds.createVariable("latitude", "f8", ("latitude",))[:] = [10.0, -10.0]
+        ds.createVariable("longitude", "f8", ("longitude",))[:] = [0.0, 1.0, 2.0]
+        ds.createVariable("level", "f8", ("level",))[:] = levels
+        v = ds.createVariable("Q", "f4", ("time", "level", "latitude", "longitude"))
+        v[0] = np.stack([np.array([[10.0 * k] * 3, [10.0 * k + 1] * 3]) for k in range(5)])
+    stream = _stream("latlon")
+    stack, info = readers.read_latlon_variable(stream, [str(path)], VarSpec("hus", "s", "profile", "Q", plev_list=(1000.0, 500.0)), 2007, 1, "standard")
+    assert stack.shape == (2, 2, 3) and info["levels_pa"] == [100000.0, 50000.0]
+    assert stack[0, 0, 0] == 41.0 and stack[0, 1, 0] == 40.0 and stack[1, 1, 0] == 10.0          # latitude flipped to ascending
+    _, info = readers.read_latlon_variable(stream, [str(path)], VarSpec("a", "s", "layer_mean", "Q", layer=(None, 850.0)), 2007, 1, "standard")
+    assert info["levels_pa"] == [100000.0, 85000.0]
+    _, info = readers.read_latlon_variable(stream, [str(path)], VarSpec("b", "s", "layer_mean", "Q", layer=(850.0, 600.0)), 2007, 1, "standard")
+    assert info["levels_pa"] == [100000.0, 85000.0, 70000.0, 50000.0]
+    with pytest.raises(ValueError):
+        readers.read_latlon_variable(stream, [str(path)], VarSpec("c", "s", "layer_mean", "Q", layer=(500.0, 100.0)), 2007, 1, "standard")

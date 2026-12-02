@@ -23,13 +23,25 @@ streams:
     pattern: "output.scream.decadal.monthlyAVG_ne30pg2.AVERAGE.nmonths_x1.{yyyy}-{mm}-01-00000.nc"
     layout: ncol
     # Pressure of the model levels: this file stores the monthly-mean level pressure (there is no P0 / hybrid coefficient set)
-    pressure: {field: p_mid}
+    # interfaces: p = hyai * 1e5 + hybi * ps (needed by the layer means; the same formula gives p_mid to 0.01 Pa)
+    pressure: {field: p_mid, interfaces: {ps: ps, a: hyai, b: hybi, p0: 100000.0}}
 
     direct:
       prw:    {raw: VapWaterPath}           # kg m-2
       wap500: {raw: omega_at_500hPa}        # Pa s-1, the model's own 500 hPa diagnostic
       ps:     {raw: ps}                     # Pa
+      huss:   {raw: qv_2m}                  # kg kg-1, 2 m
 
     interpolate:
       hus850: {raw: qv, plev_hpa: 850}                              # kg kg-1
       hur500: {raw: RelativeHumidity, plev_hpa: 500, scale: 100.0}  # fraction -> %
+
+    # 3-D fields on the pressure levels of variables.yaml (hus, hur)
+    profile:
+      hus: {raw: qv}                                                # kg kg-1
+      hur: {raw: RelativeHumidity, scale: 100.0}                    # fraction -> %
+    # Layer means (variables.yaml: layer_hpa), pressure-weighted over the model layers, above the ground only
+    layer_mean:
+      hus_sfc850:  {raw: qv}
+      hus_850_700: {raw: qv}
+      hus_700_500: {raw: qv}

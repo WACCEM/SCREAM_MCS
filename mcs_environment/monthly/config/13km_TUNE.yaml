@@ -11,13 +11,24 @@ streams:
     root: /pscratch/sd/w/wcmca1/SCREAM-decadal/ne256/tune
     pattern: "1ma_ne30pg2.AVERAGE.nmonths_x1.{yyyy}-{mm}-01-00000.nc"
     layout: ncol
-    pressure: {field: p_mid}
+    pressure: {field: p_mid, interfaces: {ps: ps, a: hyai, b: hybi, p0: 100000.0}}
 
     direct:
       prw:    {raw: VapWaterPath}
       wap500: {raw: omega_at_500hPa}
       ps:     {raw: ps}
+      huss:   {raw: qv_2m}
 
     interpolate:
       hus850: {raw: qv, plev_hpa: 850}
       hur500: {raw: RelativeHumidity, plev_hpa: 500, scale: 100.0}
+
+    # 3-D fields on the pressure levels of variables.yaml (hus, hur)
+    profile:
+      hus: {raw: qv}                                                # kg kg-1
+      hur: {raw: RelativeHumidity, scale: 100.0}                    # fraction -> %
+    # Layer means (variables.yaml: layer_hpa), pressure-weighted over the model layers, above the ground only
+    layer_mean:
+      hus_sfc850:  {raw: qv}
+      hus_850_700: {raw: qv}
+      hus_700_500: {raw: qv}

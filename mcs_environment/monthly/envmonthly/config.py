@@ -4,11 +4,16 @@ One YAML file per dataset (``config/ERA5.yaml``, ``config/3km_CTL.yaml``, ...) p
 target grid, source grids, regridding method) and ``variables.yaml`` (the CMIP names with their units). Raw variable names, file patterns
 and unit conversions appear only in the dataset file, so a new dataset with a similar layout is a copy of an existing file.
 
-A variable of a stream is listed in one of three groups, which says how it is obtained::
+A variable of a stream is listed in one of six groups, which says how it is obtained::
 
     direct       a 2-D variable that exists in the files (or a 2-D variable averaged over the records of the month)
     plev_select  a 3-D variable already on pressure levels: the level is picked, nothing is interpolated
     interpolate  a 3-D variable on model levels: log-pressure interpolation to ``plev_hpa`` with the stream's ``pressure``
+    profile      a 3-D variable on all the levels ``plev_list_hpa`` of the dictionary: picked (latlon) or interpolated like ``interpolate`` (ncol)
+    layer_mean   the pressure-weighted mean of the above-ground part of the layer ``layer_hpa`` of the dictionary: from the model layers and
+                 their interface pressures (ncol, ``pressure.interfaces``) or from the pressure levels with the surface pressure (latlon)
+    dewpoint     near-surface specific humidity from the dewpoint (``raw``) and the surface pressure of the companion files
+                 ``surface_pressure``, computed record by record and then averaged (latlon)
 """
 
 from __future__ import annotations
@@ -21,7 +26,7 @@ import yaml
 
 from .timeaxis import CALENDARS, month_range, parse_month
 
-METHODS = ("direct", "plev_select", "interpolate")
+METHODS = ("direct", "plev_select", "interpolate", "profile", "layer_mean", "dewpoint")
 LAYOUTS = ("ncol", "latlon")
 
 
@@ -33,9 +38,11 @@ class ConfigError(ValueError):
 class VarSpec:
     """One output variable of a stream.
 
-    ``name`` CMIP name (key of variables.yaml); ``stream`` stream name; ``method`` direct | plev_select | interpolate; ``raw`` variable name in
-    the files; ``plev_hpa`` level (None for direct); ``scale`` / ``offset`` conversion (value * scale + offset); ``mask_below_ground`` name of
-    the output variable holding the surface pressure used to set the variable to NaN where the surface pressure is below the level.
+    ``name`` CMIP name (key of variables.yaml); ``stream`` stream name; ``method`` one of ``METHODS``; ``raw`` variable name in the files;
+    ``plev_hpa`` level of plev_select / interpolate (else None); ``scale`` / ``offset`` conversion (value * scale + offset);
+    ``mask_below_ground`` name of the output variable holding the surface pressure (the below-ground mask of a level or profile, and the layer
+    bottom of a latlon layer mean); ``plev_list`` levels in hPa of a profile; ``layer`` (bottom, top) in hPa of a layer mean, bottom None = the
+    surface; ``surface_pressure`` companion files of a dewpoint variable (dict ``root``, ``pattern``, ``raw``).
     """
 
     name: str
@@ -46,6 +53,9 @@ class VarSpec:
     scale: float = 1.0
     offset: float = 0.0
     mask_below_ground: Optional[str] = None
+    plev_list: Optional[tuple] = None
+    layer: Optional[tuple] = None
+    surface_pressure: Optional[dict] = None
 
 
 @dataclass(frozen=True)
@@ -125,6 +135,15 @@ class Dataset:
     def output_names(self):
         """CMIP names of all output variables, in the order of the streams."""
         return [v.name for v in self.variables]
+
+    def names_3d(self):
+        """CMIP names of the 3-D output variables (the profiles), in the order of the streams."""
+        return [v.name for v in self.variables if v.method == "profile"]
+
+    def plev_pa(self):
+        """Pressure levels of the 3-D variables in Pa (the order of the dictionary: from the ground up), or None without a 3-D variable."""
+        levels = [v.plev_list for v in self.variables if v.method == "profile"]
+        return [100.0 * p for p in levels[0]] if levels else None
 
 
 def load_common(path):
@@ -220,10 +239,36 @@ def load_dataset(path, common_path=None, variables_path=None):
                 if "raw" not in v:
                     fail(f"stream '{sname}' variable '{std}': 'raw' is missing")
                 plev = v.get("plev_hpa")
-                # Level rules of the three groups
-                if method == "direct" and plev is not None:
-                    fail(f"stream '{sname}' variable '{std}': a direct variable has no plev_hpa")
-                if method != "direct":
+                entry = dictionary[std]
+                # The dictionary entry says what a name is: a profile (plev_list_hpa), a layer mean (layer_hpa) or a 2-D field
+                needed = {"profile": "plev_list_hpa", "layer_mean": "layer_hpa"}.get(method)
+                if needed and needed not in entry:
+                    fail(f"stream '{sname}' variable '{std}': {method} needs {needed} in variables.yaml")
+                for key, owner in (("plev_list_hpa", "profile"), ("layer_hpa", "layer_mean")):
+                    if key in entry and method != owner:
+                        fail(f"stream '{sname}' variable '{std}': a name with {key} belongs to the group {owner}")
+                # Rules of the groups without a single level
+                if method in ("direct", "profile", "layer_mean", "dewpoint") and plev is not None:
+                    fail(f"stream '{sname}' variable '{std}': a {method} variable has no plev_hpa")
+                if method in ("profile", "layer_mean") and s["layout"] == "ncol" and pressure is None:
+                    fail(f"stream '{sname}' variable '{std}': {method} needs a 'pressure' description of the stream")
+                if method == "layer_mean" and s["layout"] == "ncol" and "interfaces" not in pressure:
+                    fail(f"stream '{sname}' variable '{std}': layer_mean needs pressure 'interfaces' (ps, a, b, p0)")
+                if method in ("profile", "layer_mean") and s["layout"] == "latlon" and not v.get("mask_below_ground"):
+                    fail(f"stream '{sname}' variable '{std}': a latlon {method} needs mask_below_ground (the surface pressure)")
+                if method in ("profile", "layer_mean") and s["layout"] == "ncol" and v.get("mask_below_ground"):
+                    fail(f"stream '{sname}' variable '{std}': an ncol {method} has no mask_below_ground (the model levels end at the ground)")
+                companion = v.get("surface_pressure")
+                if method == "dewpoint":
+                    if s["layout"] != "latlon":
+                        fail(f"stream '{sname}' variable '{std}': dewpoint needs layout latlon")
+                    if not isinstance(companion, dict) or not {"pattern", "raw"} <= set(companion):
+                        fail(f"stream '{sname}' variable '{std}': dewpoint needs surface_pressure with pattern and raw")
+                    companion = {"root": str(companion.get("root", s["root"])), "pattern": str(companion["pattern"]), "raw": str(companion["raw"])}
+                elif companion is not None:
+                    fail(f"stream '{sname}' variable '{std}': surface_pressure belongs to the group dewpoint")
+                # Level rules of plev_select and interpolate
+                if method in ("plev_select", "interpolate"):
                     if plev is None:
                         fail(f"stream '{sname}' variable '{std}': {method} needs plev_hpa")
                     if dictionary[std].get("plev_hpa") != plev:
@@ -234,13 +279,25 @@ def load_dataset(path, common_path=None, variables_path=None):
                     fail(f"stream '{sname}' variable '{std}': interpolate needs a 'pressure' description of the stream")
                 if method == "interpolate" and s["layout"] != "ncol":
                     fail(f"stream '{sname}' variable '{std}': interpolate needs layout ncol")
+                # Levels of a profile and bounds of a layer come from the dictionary ("surface" = None)
+                plev_list = tuple(float(p) for p in entry["plev_list_hpa"]) if method == "profile" else None
+                layer = None
+                if method == "layer_mean":
+                    bottom, top = entry["layer_hpa"]
+                    layer = (None if bottom == "surface" else float(bottom), float(top))
+                    if layer[0] is not None and not layer[0] > layer[1]:
+                        fail(f"variable '{std}': layer_hpa must be [bottom, top] with the bottom at the higher pressure")
                 specs.append(VarSpec(std, sname, method, str(v["raw"]), float(plev) if plev is not None else None,
-                                     float(v.get("scale", 1.0)), float(v.get("offset", 0.0)), v.get("mask_below_ground")))
+                                     float(v.get("scale", 1.0)), float(v.get("offset", 0.0)), v.get("mask_below_ground"),
+                                     plev_list, layer, companion))
         if not specs:
             fail(f"stream '{sname}' has no variable")
         options = {k: s[k] for k in s if k not in ("root", "pattern", "layout", "pressure") + METHODS}
         streams.append(StreamSpec(sname, str(s["root"]), str(s["pattern"]), s["layout"], pressure, options, tuple(specs)))
         variables += specs
+    # All profiles share one list of levels (the files have one plev axis)
+    if len({v.plev_list for v in variables if v.method == "profile"}) > 1:
+        fail("the 3-D variables of a dataset must have the same plev_list_hpa")
     # A mask variable must be defined and must be a direct variable
     for v in variables:
         if v.mask_below_ground:
