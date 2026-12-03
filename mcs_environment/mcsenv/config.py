@@ -8,6 +8,7 @@
     streams:  name -> {root, pattern, reader, grid, variables: {standard name: variable spec}}
 
 A variable spec is described in ``derive.py``. Raw variable names appear only here, so a model with other names needs only another block.
+A stream with ``static: true`` is one file without a time axis (a land mask): every sample uses its single field.
 Keys with the value ``null`` switch an option off (no flag-and-value pairs).
 """
 
@@ -42,9 +43,67 @@ LONG_NAMES = {
     "omega850": "Pressure velocity at 850 hPa (positive downward)",
     "omega500": "Pressure velocity at 500 hPa (positive downward)",
     "pr": "Surface precipitation rate (instantaneous)",
+    "BL_CAPE": "Lower-tropospheric buoyancy, CAPE-like component w_B (theta_eB - theta*_eL) / theta*_eL theta_e0",
+    "BL_SUBSAT": "Lower-tropospheric buoyancy, subsaturation component w_L (theta*_eL - theta_eL) / theta*_eL theta_e0",
+    "BL_TOT": "Lower-tropospheric buoyancy B_L = BL_CAPE - BL_SUBSAT",
+    "landfrac": "Land fraction of the circle",
 }
 
-_DERIVE_RULES = (None, "sum", "q_from_rh", "rh_from_q")
+_DERIVE_RULES = (None, "sum", "q_from_rh", "rh_from_q", "buoyancy")
+
+
+def _validate_buoyancy(std, sname, spec, streams, fail):
+    """Check a ``derive: buoyancy`` spec (component, inputs, vertical coordinate); ``fail`` raises the ConfigError.
+
+    Args:
+        std: standard variable name.
+        sname: stream that defines the spec.
+        spec: the variable spec.
+        streams: all streams of the source.
+        fail: function(message) that raises.
+
+    Returns:
+        None.
+    """
+    from .derive import BUOYANCY_COMPONENTS, buoyancy_references, is_level_template
+
+    if spec.get("component") not in BUOYANCY_COMPONENTS:
+        fail(f"variable '{std}': component must be one of {sorted(BUOYANCY_COMPONENTS)}")
+    inputs = spec.get("inputs")
+    if not isinstance(inputs, dict) or not {"t", "q", "ps", "t_2m"} <= set(inputs) or len({"q_2m", "td_2m"} & set(inputs)) != 1:
+        fail(f"variable '{std}': buoyancy inputs need t, q, ps, t_2m and exactly one of q_2m, td_2m")
+    unknown = set(inputs) - {"t", "q", "ps", "t_2m", "q_2m", "td_2m"}
+    if unknown:
+        fail(f"variable '{std}': unknown buoyancy inputs {sorted(unknown)}")
+    if any(key in spec for key in ("scale", "offset", "level_hpa")):
+        fail(f"variable '{std}': buoyancy is in K; scale, offset and level_hpa are not allowed")
+    # Every referenced stream exists; the profiles t and q come from streams of one kind
+    refs = buoyancy_references(spec, sname)
+    for role, (stream, _name) in refs.items():
+        if stream not in streams:
+            fail(f"variable '{std}': input {role} names the stream '{stream}' which does not exist")
+    vertical = spec.get("vertical")
+    if not isinstance(vertical, dict):
+        fail(f"variable '{std}': buoyancy needs a 'vertical' dictionary")
+    levels = vertical.get("levels_hpa")
+    templates = [is_level_template(refs[r][1]) for r in ("t", "q")]
+    modes = [m for m in ("hybrid", "level_var") if m in vertical]
+    if all(templates):
+        # Named 2-D level fields: the levels must be listed
+        if modes or not levels:
+            fail(f"variable '{std}': level templates need vertical.levels_hpa and no hybrid / level_var")
+    elif any(templates):
+        fail(f"variable '{std}': t and q must both be templates or both be 3-D variables")
+    else:
+        # 3-D profiles: hybrid coefficients or a level coordinate (pressure-level files also need the levels to read)
+        if len(modes) != 1:
+            fail(f"variable '{std}': vertical needs exactly one of hybrid, level_var")
+        if "hybrid" in vertical and not {"hyam", "hybm"} <= set(vertical["hybrid"] or {}):
+            fail(f"variable '{std}': vertical.hybrid needs hyam and hybm")
+        if "level_var" in vertical and vertical.get("level_units", "hPa") not in ("hPa", "Pa"):
+            fail(f"variable '{std}': vertical.level_units must be hPa or Pa")
+        if streams[refs["t"][0]]["reader"] == "latlon_level" and not levels:
+            fail(f"variable '{std}': pressure-level files need vertical.levels_hpa")
 
 
 class ConfigError(ValueError):
@@ -132,14 +191,23 @@ def validate_source(src):
                 fail(f"variable '{std}': {exc}")
             if spec.get("derive") in ("q_from_rh", "rh_from_q") and "level_hpa" not in spec:
                 fail(f"variable '{std}': derive rule '{spec['derive']}' needs level_hpa")
-            if stream["reader"] == "latlon_level" and "level_hpa" not in spec:
+            if spec.get("derive") == "buoyancy":
+                _validate_buoyancy(std, sname, spec, streams, fail)
+            elif stream["reader"] == "latlon_level" and "level_hpa" not in spec:
                 fail(f"variable '{std}': pressure-level files need level_hpa")
+            # A static stream has no time axis: plain variables of one field only
+            if stream.get("static") and (stream["reader"] == "latlon_level" or "from" not in spec or "level_hpa" in spec):
+                fail(f"variable '{std}': a static stream holds plain 2-D variables ('from', no level_hpa, reader ncol or latlon)")
     if not seen:
         fail("no variable is defined in any stream")
     # Surface pressure used for the below-ground mask
     ps = src.get("ps")
     if ps is not None and (ps.get("stream") not in streams or not ps.get("var")):
         fail("ps must be null or {stream: <existing stream>, var: <raw name>}")
+    if ps is not None and streams[ps["stream"]].get("static"):
+        fail("ps cannot come from a static stream")
+    if all(stream.get("static") for stream in streams.values()):
+        fail("at least one stream must have a time axis (all streams are static)")
 
 
 def variable_order(src):

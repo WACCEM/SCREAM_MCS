@@ -4,6 +4,8 @@ Environmental variables averaged inside circles that follow MCS tracks, for the 
 (OBS = ERA5, 3-km CTL, 3-km TUNE, 13-km CTL, 13-km TUNE, 25-km, 100-km). For every track and every circle diameter (default 200, 400, 600 km) the output is a time
 series with **the same relative-time grid for every track** (offsets `k * step` from the MCS start), so tracks can be composited directly by time since initiation.
 All variables of a source come from the same job. Plan, decisions and progress log: `docs/PLAN_mcs_environment.md`.
+**Version 1.2 (2026-12-02)** adds the **lower-tropospheric buoyancy** `BL_CAPE`, `BL_SUBSAT`, `BL_TOT` (ERA5, the four SCREAM runs, the 25-km E3SM run; section
+"Lower-tropospheric buoyancy") and the **circle land fraction** `landfrac` from the 0.1 degree IMERG land mask (every source; section "Circle land fraction").
 
 ```bash
 PY=/global/common/software/m1867/python/pyflex26.3/bin/python
@@ -66,8 +68,10 @@ extrapolated numbers, so E3SM (`PS`) and ERA5 (`SP`, `128_134_sp`) are masked wh
 | `env_dt_hours` | snapshot time minus `data_time` of the primary (finest) stream group; one more column `env_dt_hours_<group>` for every other group (3-km CTL and both 13-km sources: `env_dt_hours_inst6h`; 3-km TUNE: `env_dt_hours_inst3h_ne120`); NaN = snapshot missing |
 | `n_cells` | cells in the circle on the primary grid (>= 1; 0 where no group on that grid has a snapshot); `n_cells_<grid>` for another grid (3-km TUNE: `n_cells_ne120pg2`) |
 | `prw`, `q850`, `rh850`, `rh500`, `omega850`, `omega500`, `pr` (per source) | the mean (units below); each with `<var>_validfrac` |
+| `BL_CAPE`, `BL_SUBSAT`, `BL_TOT` (v1.2; not 100-km) | circle mean of the lower-tropospheric buoyancy components of every cell (K); each with `<var>_validfrac` |
+| `landfrac`, `n_cells_imerg_0p1` (v1.2) | circle mean of the land fraction of the 0.1 degree IMERG mask (0-1) and the number of mask cells in the circle; static field, so no `env_dt_hours_landmask` |
 
-Units: `prw` kg m-2, `q850` kg kg-1 (the notebook's "g/g"), `rh*` %, `omega*` Pa s-1 (positive downward), `pr` mm h-1 (instantaneous). The Parquet field metadata holds `units`,
+Units: `prw` kg m-2, `q850` kg kg-1 (the notebook's "g/g"), `rh*` %, `omega*` Pa s-1 (positive downward), `pr` mm h-1 (instantaneous), `BL_*` K, `landfrac` 1. The Parquet field metadata holds `units`,
 `long_name`, the raw source variables and the conversion of every column; the file metadata (key `mcs_env`, JSON) holds the source, rules, diameters, counts of samples, counts and
 first times of missing snapshots per group, the index of the input files (empty and unreadable files, duplicate times), the full configuration, the git hash and library versions.
 
@@ -92,6 +96,8 @@ tracks = ...                                # join with the track statistics on 
 | `omega500` | W @500 | omega_at_500hPa | same | same | OMEGA500 | OMEGA500 |
 | `pr` | - | (precip_liq + precip_ice) x 3.6e6 | same | same | PRECT x 3.6e6 | (PRECC + PRECL) x 3.6e6 |
 | below-ground mask | SP | native fill values | native fill values | native fill values | PS | PS |
+| `BL_CAPE`, `BL_SUBSAT`, `BL_TOT` (v1.2) | T, Q 1000-500 hPa (16 levels; T from the CFS archive), SP, 2-m T and dewpoint | `T_mid`, `qv` on the 128 hybrid levels, `ps`, `T_2m`, `qv_2m` (6-h stream) | `T_mid`, `qv` on the 37 pressure levels of `3hi_ne120pg2` (to 2020-04-10), `ps`, `T_2m`, `qv_2m` | as 3-km CTL | `T1000` ... `T500`, `Q1000` ... `Q500` (11 levels), `PS`, `TREFHT`, `QREFHT` | - (no profiles) |
+| `landfrac` (v1.2) | 0.1 degree IMERG land mask | the same | the same | the same | the same | the same |
 
 **`13km_CTL` and `13km_TUNE`** (added 2026-11-30): SCREAM-decadal ne256 (runs 01 and 03), 1995-2005, in `/pscratch/sd/w/wcmca1/SCREAM-decadal/ne256/{ctl,tune}/`.
 The grid (ne30pg2), the streams and the variable names are those of the 3-km CTL run, with shorter file names (`3hi_ne30pg2...`, `6hi_ne30pg2...`, `1ma_ne30pg2...`).
@@ -104,8 +110,8 @@ a combined track file of 2010-2020. That file numbers the tracks (`local_track`)
 
 | source | combined environment file in `/pscratch/sd/f/feng045/mcs_env/` (copied to CFS, see "Data on CFS") | rows | size |
 |---|---|---|---|
-| `OBS_2010_2020` | `OBS_2010_2020/mcs_env_OBS_2010_2020_tropics_2010_2020.parquet` | 42,200,688 | 977 MB |
-| `GSMaP` | `GSMaP/mcs_env_GSMaP_tropics_2010_2020.parquet` | 36,182,040 | 841 MB |
+| `OBS_2010_2020` | `OBS_2010_2020/mcs_env_OBS_2010_2020_tropics_2010_2020.parquet` | 42,200,688 | 1,492 MB (v1.2; 977 MB in v1.1) |
+| `GSMaP` | `GSMaP/mcs_env_GSMaP_tropics_2010_2020.parquet` | 36,182,040 | 1,285 MB (v1.2; 841 MB in v1.1) |
 
 One job per year, 7-13 min each. Every year of both sources passes `check_mcs_env_output.py --brute-force 20`; the years extracted for this round
 (`OBS_2010_2020` 2010-2020, `GSMaP` 2018-2020) have no sample without an ERA5 snapshot. The track files of both sources are the combined Parquet files
@@ -118,12 +124,57 @@ Since 2026-11-28 both observations over 2010-2020 are in `../Notebooks/mcs_resol
 the simulation composites and robust-track lists are identical to those with ERA5 (OBS) 2007-2017 before, and restricted to 2010-2017 the new files give
 exactly the IMERGv7 and GSMaPv8 composites of the comparison notebook.
 
+## Lower-tropospheric buoyancy (v1.2)
+
+`mcsenv/buoyancy.py` computes the buoyancy measure of Ahmed & Neelin (2018, 2021), Ahmed et al. (2020) and Adames et al. (2021) in the form of Tsai et al.
+(2026, Geophys. Res. Lett., doi:10.1029/2025GL121408, Sect. 2.2), following the reference code of Wei-Ming Tsai (UCLA, `scream/scripts/buoyancy_calc_E3SMv2_writeout.py`):
+`BL_CAPE = wB (theta_eB - theta*_eL) / theta*_eL * theta_e0`, `BL_SUBSAT = wL (theta*_eL - theta_eL) / theta*_eL * theta_e0`, `BL_TOT = BL_CAPE - BL_SUBSAT` in K
+(theta_e0 = 340 K; multiplying by g / (K theta_e0) = 9.81 / 1020 gives m s-2, so the m s-2 fields of the hackathon are converted to K with 103.98). theta_eB is theta_e
+averaged over the boundary layer (the lowest 100 hPa), theta_eL and theta*_eL over the lower free troposphere (BL top to 500 hPa), mass-weighted (trapezoids in pressure
+on the levels plus the layer bounds, T and q interpolated linearly in pressure); theta_e of Bolton (1980, eq. 43), saturation over water (Flatau et al. 1992; as the
+reference). **Weights** (deep inflow: equal mass entrained per unit pressure): `wB = (dpB / dpL) ln((dpL + dpB) / dpB)`, `wL = 1 - wB`, dpB = 100 hPa, dpL = ps - 600 hPa,
+so they depend on the surface pressure (wB = 0.40 at 1000 hPa, 0.46 at 900, 0.55 at 800, 0.69 at 700). The profile starts with a surface node at `ps` with the **2-m
+air temperature and humidity**; levels at or below the ground are not used; columns with `ps <= 600 hPa` or without levels up to 500 hPa are NaN.
+
+```python
+from mcsenv.buoyancy import lower_tropospheric_buoyancy, hybrid_pressure
+out = lower_tropospheric_buoyancy(T, q, p, ps, t_2m, q_2m, lev_axis=-1)        # any shape with one vertical axis; p 1-D (pressure levels) or full (hybrid)
+out['BL_CAPE'], out['BL_SUBSAT'], out['BL_TOT']                                 # K; return_layers=True also gives the theta_e layer means and the weights
+```
+
+Vectorised over all columns and levels (no Python loop): the whole ne30pg2 grid (21,600 columns, 128 levels) takes 0.6 s, 100,000 ERA5 columns 0.4 s. The
+extraction computes it only on the cells that some circle of the snapshot contains, then averages the components over the circle like any other variable.
+
+**Differences from the reference code** (they matter over land only): it starts the profile at the pressure level nearest to `ps`, which can lie below the ground
+(ps in 887-925, 825-850, 750-800 or 600-700 hPa; the profile is then not monotonic and the interpolation to the BL top goes wrong); it uses the E3SM skin temperature
+`TS` as the 2-m temperature (line 309) and extrapolates q from 925 and 850 hPa to a fixed 1000 hPa. Over the ocean (ps above every level) this module reproduces the
+reference to 1e-12 (`tests/test_mcs_env_buoyancy.py`).
+
+**Validation on real data** (`validate_buoyancy.py`, 2026-12-02): ERA5 2019-01-15 (4 hours) against Tsai's hackathon fields (ERA5 on HEALPix zoom 8), 2-degree box
+means over 30S-30N (5,400 boxes): correlation 0.9991-0.9995, mean difference at most 0.02 K, rms 0.14-0.28 K (the HEALPix regridding). Vertical resolution (SCREAM
+3-km CTL, 1995-04-17, 4 records, tropics): the profiles interpolated to the 37 ERA5 levels give mean differences at most 0.03 K and rms at most 0.12 K against the 128
+native levels; on the 11 E3SM levels (every 50 hPa) at most 0.06 K and 0.28 K (correlation >= 0.997), against a spread of 3-9 K. SCREAM facts: `qv` is specific
+humidity (`VapWaterPath` = sum(qv dp) / g to 1e-6), `p_mid = hyam * 1e5 + hybm * ps` (no `P0` in the files). The 3-km TUNE (Cess2) 3-D fields of `3hi_ne120pg2` are
+already on the 37 ERA5 pressure levels (`p_levs`, fill values below the ground) and end on 2020-04-10.
+
+## Circle land fraction (v1.2)
+
+`landfrac` is the circle mean of `1 - landseamask / 100` of `/global/cfs/cdirs/m1867/zfeng/gpm/map_data/IMERG_landmask_180W-180E_60S-60N.nc` (0.1 degree, percent of
+water, 100 = ocean; the mask that the IMERG, GSMaP, Cess2 and E3SM tracking used for `pf_landfrac`), the same mask for every source, at every row (before initiation
+at the start position) and every diameter. It is a **static** stream (`static: true`: one file, no time axis). It allows a test of the circle land filter of the GSRM
+repository code (the lifetime sum of the land fraction in a 2-degree circle <= 0.1, on top of `sum(pf_landfrac) < 0.1`) against the `pf_landfrac` definition of the
+notebooks. **Caveat:** that sum runs over the hourly track steps; the SCREAM rows are 3-hourly, so use the lifetime mean (or maximum) over the rows with
+`time_offset_hours >= 0`, or the mean times the hourly duration, to compare sources. The SCREAM-decadal tracking used its own 0.1 degree mask
+(`SCREAM-decadal/maps/SCREAM_landmask_180W-180E_65S-65N.nc`); switching is one line in `config/sources.yaml`.
+
 ## Configuration (`config/sources.yaml`)
 
 Raw names live only there. A source has `tracks`, `ps` (null or `{stream, var}`), `grids` (name -> `{stream, lat, lon, area}`) and `streams` (name -> `{root, pattern, reader, grid,
 variables}`); a variable is `{from: <raw>}` or `{derive: sum | q_from_rh | rh_from_q, inputs: ...}` with `scale`, `offset`, `level_hpa`, `units`. Readers: `ncol` (cubed-sphere
 `(time, ncol)`), `latlon`, `latlon_level` (level chosen by value). Defaults: `diameters_km`, `pre_start_hours`, `step_hours` (null = finest stream), `weighting`, `empty_circle`,
-`max_missing_fraction`. **Layout independence:** `FileIndex` reads only the `time` variable of every file once (cached in `<out-dir>/<source>/_index`), so daily or monthly files, 1 to 24
+`max_missing_fraction`. v1.2: `derive: buoyancy` (keys `component`, `inputs` with `t`, `q`, `ps`, `t_2m` and `q_2m` or `td_2m`, `vertical` with `hybrid` /
+`level_var` / `levels_hpa`; an input `stream.var` names a variable of another stream of the same group; `T{level}` is a template of named level fields), static
+streams (`static: true`), and the YAML anchors of the top-level `templates` block (ignored by the loader). **Layout independence:** `FileIndex` reads only the `time` variable of every file once (cached in `<out-dir>/<source>/_index`), so daily or monthly files, 1 to 24
 records per file, files that start at 00:00 or 03:00, empty or partly written files, `.nc~` backups (the pattern ends in `.nc`) and `noleap` or `standard` calendars need no
 code. Streams with the same grid and time axis share one circle search (a *group*); the first group (finest step) is the *primary* one.
 
@@ -131,13 +182,18 @@ code. Streams with the same grid and time axis share one circle search (a *group
 
 Cell centres become unit vectors; one `cKDTree` per grid; for all samples that use the same snapshot one `sparse_distance_matrix` gives every (circle, cell) pair (no special case at
 poles, the dateline or cube edges); weights and NaN cells are two sparse matrix products. Work is cut into tasks (stream group, one day of snapshots), run in a `fork` pool;
-every task writes one part file (Parquet allows one writer per file), finished parts are skipped when a job is run again (`<out-dir>/<source>/_parts/<year>`, removed after
+the circles of a snapshot are found first and profile variables (buoyancy) are computed only on their cells; a static field forms its own group (tasks by
+calendar day); every task writes one part file (Parquet allows one writer per file), finished parts are skipped when a job is run again (`<out-dir>/<source>/_parts/<year>`, removed after
 success), and the parent assembles the year into one file. Rows without a snapshot are NaN and recorded; the job stops before any work when more than
 `max_missing_fraction` (5 %) of the rows have no snapshot in the primary group.
 
 ## Validation
 
-* `python -m pytest tests/test_mcs_env_*.py` (63 tests; core, pipeline, CLI, ERA5 scripts, composite notebook): circles vs brute-force haversine (poles, unwrapped longitude, centre on a cell),
+* v1.2: `tests/test_mcs_env_buoyancy.py` (9: the reference code copied verbatim, a per-column loop of the paper definition, properties, input layouts) and
+  `tests/test_mcs_env_buoyancy_pipeline.py` (7: synthetic files of the four vertical layouts plus the static mask against a brute force, row by row; old columns
+  bit-identical with and without the new streams; serial = parallel; configuration errors). One test month of every source passes the checker with 100-220
+  independently recomputed values (buoyancy from the input files, the land fraction by haversine on the 0.1 degree mask), 0 mismatches.
+* `python -m pytest tests/test_mcs_env_*.py` (63 tests in v1.1; core, pipeline, CLI, ERA5 scripts, composite notebook): circles vs brute-force haversine (poles, unwrapped longitude, centre on a cell),
   alignment of tracks that start at every hour, tie and gap rules, file layouts, cache, duplicates, an end-to-end run on synthetic files with the quirks of the real data
   compared row by row with an independent brute force (masks, fallback, empty days, record start/end, a second grid, ERA5-style pressure levels and chunked files), serial = parallel,
   restart, guard, and the leap day (a noleap model around 29 February 2000 compared with a brute force that counts model hours).
@@ -186,7 +242,7 @@ of Paccini et al. (2026) **inside the notebook**, splits them into ocean and lan
 < 0.1, land = lifetime minimum > 0.9) and makes the distributions at initiation (her Fig. 4) and the median evolution -24 ... +24 h with the ERA5 interquartile range (her Fig. 5), plus the mean evolution of
 `analyze_envvars_evolution.ipynb`. Only the *Configuration* cell is edited (files of the sources, circle diameter = 400 km = 200-km radius, filter parameters); the track file is taken from the metadata of the environment file, or from `tracks_file` of the configuration (set for the two observations of 2010-2020). Since 2026-11-23 the notebook reads the CFS copy `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/mcs_env/<source>/` and writes figures, composite tables and the robust track lists to `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/figures_resolution/mcs_env/` (the earlier outputs are in `$SCRATCH/mcs_env/figures/`); the plots have a dotted grid above the shaded band. Run it on a compute node (`jupyter nbconvert --execute`, kernel `pyflex26_3`; 2 min and 9.2 GB peak memory with the eight sources, 2026-11-30).
 
-The criteria (tropics; first two steps non-MCS; MCS steps in one unbroken block; `isnan(start_split_cloudnumber) & isnan(end_merge_cloudnumber)`; `mcs_status` = 1 at the maximum of `total_rain`; duration <= 95th percentile
+The criteria (tropics; first two steps non-MCS; MCS steps in one unbroken block; `isnan(start_split_cloudnumber) & isnan(end_merge_cloudnumber)`; `mcs_status` = 1 at the maximum of `total_rain`; duration <= 90th percentile (95th until 2026-12-02)
 of the tracks that pass the others, per source and surface) are in `select_robust_tracks` / `apply_criteria`; the notebook prints the funnel and a **variants table** with the counts that the choices of the GSRM
 repository code would give (3 initial steps, `sum(mcs_status) == mcs_duration`, status codes, land-fraction sum, no duration cut). With those options (`n_nonmcs=3, continuity='mcs_duration',
 split_merge='status', ocean_rule='sum', duration_pct=None`) the functions reproduce Laura's pickles exactly (SCREAM 1,936 and ERA5 2,825 tracks, checked 2026-11-21 against her `MCS_filter` on her dense track files).
@@ -194,6 +250,15 @@ split_merge='status', ocean_rule='sum', duration_pct=None`) the functions reprod
 **13-km CTL and TUNE** (added 2026-11-30, between 3-km TUNE and 25-km in `SOURCES`): every environment track is in its track file (100 %), and the robust ocean / land tracks are
 31,267 / 24,410 (CTL) and 33,352 / 21,430 (TUNE). The composites of the other sources did not change (the values shown in both versions of the key-number tables are identical).
 `../tests/test_mcs_env_notebook.py` runs the function cells of the notebook on synthetic tracks (every criterion removes a known track; ten deliberate mutations of the notebook code are caught).
+
+**Since 2026-12-02 (v1.2, Laura's update of 2026-11-28):** the figures have 2 x 4 panels, TCWV, omega850, RH850, B<sub>L,CAPE</sub> / Qv850, omega500, RH500,
+B<sub>L,SUBSAT</sub> (`PANEL_COLUMNS`); the duration cut is the 90th percentile of the GSRM code (`DURATION_PCT = 90`); the variants table compares with the
+repository code of 2026-11-28 (two initial non-MCS steps; its circle land-fraction filter is not applied, `landfrac` allows a later test). The notebook also writes
+`env_initiation_<source>.parquet` (the environment at initiation of every robust track with its lifetime total rain `total_total_rain`) to `figdir`, the input of two
+new notebooks: `plot_mcs_env_bivariate_rain_land_ocean.ipynb` (Figs. 6-7 of the paper: median lifetime rain in the quintile cells of Qv850 / B<sub>L,SUBSAT</sub> /
+B<sub>L,CAPE</sub> against omega850 (omega500 for the E3SM runs) and Qv850 against omega500, normalised per source, 2 x 4 pairs of sources, ocean and land) and
+`plot_mcs_env_conditional_rain_land_ocean.ipynb` (Fig. 8: median lifetime rain with the interquartile range in fixed bins of B<sub>L,SUBSAT</sub>, B<sub>L,CAPE</sub>,
+Qv850 and TCWV, all omega and ascending columns, 25 % taller, round bin-centre ticks). Run the composite notebook first. Tests: `../tests/test_mcs_env_rain_notebooks.py`.
 
 ## ERA5 copy and files
 
@@ -211,14 +276,25 @@ nominal relative-time grid from -24 h (columns and units: "Output file" above).
 | source | years | files (yearly + combined) | size (yearly files; the combined file is as large) | rows of the combined file | tracks | time step | variables | track statistics (CFS) |
 |---|---|---|---|---|---|---|---|---|
 | `OBS` (ERA5 + MCSMIP tracks) | 2007-2017 | 11 + 1 | 980 MB | 42,341,919 | 337,321 | 1 h | prw q850 rh850 rh500 omega850 omega500 | `mcs_global_v3/MCSMIP/stats/` |
-| `OBS_2010_2020` (ERA5 + IMERGv7 tracks; added 2026-11-28) | 2010-2020 | 11 + 1 | 977 MB | 42,200,688 | 335,525 | 1 h | prw q850 rh850 rh500 omega850 omega500 | `mcs_global_v3/MCSMIP/stats/` |
-| `GSMaP` (ERA5 + GSMaPv8 tracks; added 2026-11-28) | 2010-2020 | 11 + 1 | 841 MB | 36,182,040 | 279,854 | 1 h | the same | `mcs_global_gsmapv8/MCSMIP/stats/` |
-| `3km_CTL` | 1995-2005 | 11 + 1 | 454 MB | 17,695,566 | 413,609 | 3 h | prw q850 rh850 rh500 omega850 omega500 pr | `ne1024/stats/` |
-| `3km_TUNE` (Cess2) | 2019-2021 | 3 + 1 | 56 MB | 2,239,533 | 54,010 | 3 h | the same (`prw` only until 2020-04-10) | `E3SM/SCREAMv1/cess2/global/mcs/stats/` |
-| `13km_CTL` (added 2026-11-30) | 1995-2005 | 11 + 1 | 472 MB | 18,277,812 | 425,747 | 3 h | prw q850 rh850 rh500 omega850 omega500 pr | `ne256/ctl/stats/` |
-| `13km_TUNE` (added 2026-11-30) | 1995-2005 | 11 + 1 | 485 MB | 18,726,498 | 430,223 | 3 h | the same | `ne256/tune/stats/` |
-| `25km` | 2009-2011 | 3 + 1 | 224 MB | 9,633,204 | 66,786 | 1 h | prw q850 rh850 rh500 omega500 pr | `E3SM_polun/ne120_remap_0.1deg/mcs_tbpf_hr2p0/stats/` |
-| `100km` | 2009-2020 | 12 + 1 | 98 MB | 6,028,419 | 30,998 | 1 h | prw rh850 omega500 pr | `E3SM_polun/ne30_remap_0.1deg/mcs_tbpf_hr2p0/stats/` |
+| `OBS_2010_2020` (ERA5 + IMERGv7 tracks; added 2026-11-28) | 2010-2020 | 11 + 1 | 1,492 MB (v1.2) | 42,200,688 | 335,525 | 1 h | prw q850 rh850 rh500 omega850 omega500 BL_CAPE BL_SUBSAT BL_TOT landfrac | `mcs_global_v3/MCSMIP/stats/` |
+| `GSMaP` (ERA5 + GSMaPv8 tracks; added 2026-11-28) | 2010-2020 | 11 + 1 (+ the v1.1 file 2010-2017) | 1,286 MB (v1.2) | 36,182,040 | 279,854 | 1 h | the same | `mcs_global_gsmapv8/MCSMIP/stats/` |
+| `3km_CTL` | 1995-2005 | 11 + 1 | 616 MB (v1.2) | 17,695,566 | 413,609 | 3 h | prw q850 rh850 rh500 omega850 omega500 pr BL_CAPE BL_SUBSAT BL_TOT landfrac | `ne1024/stats/` |
+| `3km_TUNE` (Cess2; tracking re-run of 2026-12) | 2019-2021 | 3 + 1 | 82 MB (v1.2) | 2,639,241 | 65,037 | 3 h | the same (`prw` and BL_* only until 2020-04-10) | `cess2/stats/` |
+| `13km_CTL` (added 2026-11-30) | 1995-2005 | 11 + 1 | 640 MB (v1.2) | 18,277,812 | 425,747 | 3 h | prw q850 rh850 rh500 omega850 omega500 pr BL_CAPE BL_SUBSAT BL_TOT landfrac | `ne256/ctl/stats/` |
+| `13km_TUNE` (added 2026-11-30) | 1995-2005 | 11 + 1 | 658 MB (v1.2) | 18,726,498 | 430,223 | 3 h | the same | `ne256/tune/stats/` |
+| `25km` | 2009-2011 | 3 + 1 | 347 MB (v1.2) | 9,633,204 | 66,786 | 1 h | prw q850 rh850 rh500 omega500 pr BL_CAPE BL_SUBSAT BL_TOT landfrac | `E3SM_polun/ne120_remap_0.1deg/mcs_tbpf_hr2p0/stats/` |
+| `100km` | 2009-2020 | 12 + 1 | 111 MB (v1.2) | 6,028,419 | 30,998 | 1 h | prw rh850 omega500 pr landfrac | `E3SM_polun/ne30_remap_0.1deg/mcs_tbpf_hr2p0/stats/` |
+
+**v1.2 (2026-12-02):** the six model sources, `OBS_2010_2020` and `GSMaP` were extracted again with the buoyancy and the circle land fraction (`mcs_env_dev/v1.2`, every year
+of the eight sources checked: 13,976 independently recomputed values, 0 mismatches; every v1.1 column of the yearly and combined files bit for bit identical), promoted to `$SCRATCH/mcs_env` (the v1.1 files are kept in
+`/pscratch/sd/f/feng045/mcs_env_dev/v1.1_replaced/<source>/`) and copied to CFS (`rsync -rt` as below, one folder at a time; checksum dry run without difference, byte counts equal).
+`OBS` (2007-2017) keeps v1.1 (no longer used by the notebooks).
+
+**3-km TUNE re-extracted (2026-12-03)** against the Cess2 tracking re-run with the lat-lon pixel area (the first Cess2 tracking counted every pixel as 100 km2:
+`../mcs_resolution/README.md`, section 3). `config/sources.yaml` reads the tropics Parquet of the re-run from `SCREAM-decadal/cess2/stats/`. 65,037 tracks
+(54,010 before), 2,639,241 rows; checker `--brute-force`: all years pass, 516 recomputed values, 0 mismatches. The replaced v1.2 files are in
+`/pscratch/sd/f/feng045/mcs_env_dev/v1.2_fixed_area_replaced/3km_TUNE/`, their CFS copy in `mcs_env/archive_20261202_fixed_area/3km_TUNE/`; the new files were
+copied to CFS with the `rsync` below (checksum dry run without difference).
 
 (the track statistics paths that start with `E3SM` are relative to `/global/cfs/cdirs/m1867/zfeng/`, the others to `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/`; the environment files name their track file in their metadata, so the join always uses the matching one). Not copied: the extraction caches
 `_index` / `_parts`, the old figures and tables in `$SCRATCH/mcs_env/figures/` (the composite notebook regenerates them) and `mcs_env_dev`. The composite notebook reads this copy and writes its

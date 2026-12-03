@@ -50,6 +50,7 @@ def make_track(tid, status, lat0=5.0, lf=0.0, rain=None, split=np.nan, merge=np.
             pf_landfrac (one value or one per step).
         rain: list or None
             total_rain per step; the default is status + 0.1 * step, so the maximum is at the last MCS step (use fewer than 10 steps).
+            total_volrain is this rain times (100 + step), a pixel area that changes along the track.
         split, merge: float
             start_split_cloudnumber / end_merge_cloudnumber (NaN = none).
         start_status, end_status: int
@@ -68,6 +69,8 @@ def make_track(tid, status, lat0=5.0, lf=0.0, rain=None, split=np.nan, merge=np.
         period=period, local_track=tid, relative_step=step, track_duration=n, meanlat=lat0 + 0.1 * step,
         mcs_status=np.asarray(status, dtype=float), mcs_duration=int(sum(status)) if mcs_duration is None else mcs_duration,
         total_rain=np.asarray(status, dtype=float) + 0.1 * step if rain is None else np.asarray(rain, dtype=float),
+        # rain volume: the rain times a pixel area that changes along the track, so its sum is not a multiple of the rain sum
+        total_volrain=(np.asarray(status, dtype=float) + 0.1 * step if rain is None else np.asarray(rain, dtype=float)) * (100.0 + step),
         pf_landfrac=lf if isinstance(lf, (list, np.ndarray)) else [float(lf)] * n,
         start_split_cloudnumber=split, end_merge_cloudnumber=merge, start_status=float(start_status), end_status=float(end_status)))
 
@@ -118,6 +121,9 @@ def test_summary_quantities_and_order_independence(nb):
     assert (row["n_steps"], row["lead_nonmcs"], row["first_mcs"], row["last_mcs"], row["n_mcs"], row["peak_status"]) == (7, 2, 2, 5, 4, 1)
     assert t.loc[("2007", ids["mcs_at_start"]), "lead_nonmcs"] == 1 and t.loc[("2007", ids["peak_outside"]), "peak_status"] == 0
     assert np.isclose(t.loc[("2007", ids["not_tropics"]), "lat0"], 40.0)
+    # lifetime rain and rain volume are the sums over the steps
+    one = tr[tr["local_track"] == ids["ok_ocean"]]
+    assert np.isclose(row["total_total_rain"], one["total_rain"].sum()) and np.isclose(row["total_total_volrain"], one["total_volrain"].sum())
     shuffled = nb["summarize_tracks"](tr.sample(frac=1.0, random_state=3))
     pd.testing.assert_frame_equal(t.sort_index(), shuffled.sort_index())
 
@@ -135,17 +141,22 @@ def test_missing_data_cannot_pass(nb):
 
 
 def test_duration_cut_is_per_surface_on_the_other_criteria_passing_tracks(nb):
-    """The 95th percentile is taken over ocean tracks and land tracks separately, only over tracks that pass the other criteria (a long track that fails one is ignored)."""
+    """The DURATION_PCT percentile (90 since 2026-12-02) is taken over ocean tracks and land tracks separately, only over tracks that pass the other
+    criteria (a long track that fails one is ignored)."""
+    pct = nb["DURATION_PCT"] / 100.0
     ocean = [make_track(i, [0, 0] + [1] * (n - 2)) for i, n in enumerate(range(6, 26), start=1)]
     land = [make_track(100 + i, [0, 0] + [1] * (n - 2), lf=1.0) for i, n in enumerate(range(6, 16), start=1)]
     long_but_split = [make_track(200, [0, 0] + [1] * 78, split=3.0)]            # fails another criterion: must not move the percentile
     tr = pd.concat(ocean + land + long_but_split, ignore_index=True)
     flags = nb["select_robust_tracks"](tr)
     cuts = flags.groupby("surface")["duration_cut"].first()
-    assert np.isclose(cuts["Ocean"], np.quantile(np.arange(6, 26), 0.95)) and np.isclose(cuts["Land"], np.quantile(np.arange(6, 16), 0.95))
+    cut_ocean, cut_land = np.quantile(np.arange(6, 26), pct), np.quantile(np.arange(6, 16), pct)
+    assert np.isclose(cuts["Ocean"], cut_ocean) and np.isclose(cuts["Land"], cut_land)
     robust = flags[flags["robust"]]
-    assert (robust["surface"] == "Ocean").sum() == 19 and robust.loc[robust["surface"] == "Ocean", "duration"].max() == 24
-    assert (robust["surface"] == "Land").sum() == 9 and robust.loc[robust["surface"] == "Land", "duration"].max() == 14
+    keep_ocean, keep_land = np.arange(6, 26)[np.arange(6, 26) <= cut_ocean], np.arange(6, 16)[np.arange(6, 16) <= cut_land]
+    assert (robust["surface"] == "Ocean").sum() == keep_ocean.size and robust.loc[robust["surface"] == "Ocean", "duration"].max() == keep_ocean.max()
+    assert (robust["surface"] == "Land").sum() == keep_land.size and robust.loc[robust["surface"] == "Land", "duration"].max() == keep_land.max()
+    assert nb["DURATION_PCT"] == 90.0 and keep_ocean.size == 18                 # the setting of 2026-12-02 (p95 gave 19)
     assert not flags.loc[("2007", 200), "robust"]
 
 

@@ -6,6 +6,9 @@ The extraction only talks to this interface, so a new kind of input (for example
 * ``latlon``        variables ``(time, lat, lon)`` on a regular grid (ERA5 surface files);
 * ``latlon_level``  variables ``(time, level, lat, lon)`` (ERA5 pressure-level files); the level is picked by value.
 
+Besides one record of a 2-D field (``read``), a reader reads a **profile** record (``read_profile``: all levels of a 3-D variable, as
+(cells, levels), used by the buoyancy) and a **static** variable without a time axis (``read_static``: a land mask, ``hyam``, a level coordinate).
+
 Values come back as float32 with NaN for fill values. The netCDF library is used directly (no xarray, no dask): every worker process opens its own files.
 """
 
@@ -73,6 +76,22 @@ class BaseReader:
         """One record of one variable on all cells (implemented by the subclasses)."""
         raise NotImplementedError
 
+    def read_profile(self, ds, var, rec, levels_hpa=None):
+        """One record of a 3-D variable as (cells, levels) (implemented by the subclasses that support it)."""
+        raise NotImplementedError(f"{type(self).__name__} cannot read profiles")
+
+    def read_static(self, ds, var):
+        """A variable without a time axis (a land mask, hybrid coefficients, a level coordinate), flattened.
+
+        Args:
+            ds: open dataset.
+            var: variable name.
+
+        Returns:
+            1-D float32 array (all values of the variable in file order, NaN for fill values).
+        """
+        return _to_float32(ds.variables[var][:]).ravel()
+
 
 class NcolReader(BaseReader):
     """Variables ``(time, ncol)`` on an unstructured grid.
@@ -118,6 +137,28 @@ class NcolReader(BaseReader):
         if variable.ndim != 2:
             raise ValueError(f"{var} has dimensions {variable.dimensions}; the ncol reader needs (time, cell)")
         return _to_float32(variable[rec, :])
+
+    def read_profile(self, ds, var, rec, levels_hpa=None):
+        """One record of a 3-D variable ``(time, ncol, lev)`` (EAMxx) or ``(time, lev, ncol)`` (EAM) as (cells, levels).
+
+        The cell dimension is found by name (stream key ``cell_dim``, default ``ncol``).
+
+        Args:
+            ds: open dataset.
+            var: variable name.
+            rec: record (time index) in the file.
+            levels_hpa: ignored (all levels are returned; the caller selects levels by their pressure).
+
+        Returns:
+            2-D float32 array (n_cells, n_levels), NaN where masked.
+        """
+        variable = ds.variables[var]
+        cell_dim = self.cfg.get("cell_dim", "ncol")
+        if variable.ndim != 3 or cell_dim not in variable.dimensions[1:]:
+            raise ValueError(f"{var} has dimensions {variable.dimensions}; a profile needs (time, {cell_dim}, lev) or (time, lev, {cell_dim})")
+        values = _to_float32(variable[rec, :, :])
+        # Cells first, levels second
+        return values if variable.dimensions[1] == cell_dim else np.ascontiguousarray(values.T)
 
 
 class LatLonReader(BaseReader):
@@ -205,6 +246,42 @@ class LatLonLevelReader(LatLonReader):
         if matches.size != 1:
             raise ValueError(f"level {level_hpa} hPa not found exactly once in {levels.tolist()}")
         return _to_float32(variable[rec, int(matches[0]), :, :]).ravel()
+
+    def read_profile(self, ds, var, rec, levels_hpa=None):
+        """Several levels of one record of a ``(time, level, lat, lon)`` variable as (cells, levels), in one read.
+
+        ERA5 stores one hour of all 37 levels in one chunk, so reading many levels costs the same decompression as reading one.
+
+        Args:
+            ds: open dataset.
+            var: variable name.
+            rec: record (time index) in the file.
+            levels_hpa: pressure levels in hPa wanted, in the order of the output columns (each must exist exactly once).
+
+        Returns:
+            2-D float32 array (n_cells, len(levels_hpa)), cells numbered ``ilat * nlon + ilon``.
+        """
+        variable = ds.variables[var]
+        if variable.ndim != 4 or not levels_hpa:
+            raise ValueError(f"{var}: a profile of pressure-level files needs a (time, level, lat, lon) variable and levels_hpa")
+        levels = np.asarray(ds.variables[self.cfg.get("level_dim", "level")][:], dtype=np.float64)
+        # Index of every wanted level (by value), read in increasing index order (netCDF needs that), then put back in the wanted order
+        index = []
+        for level in levels_hpa:
+            matches = np.flatnonzero(np.isclose(levels, float(level)))
+            if matches.size != 1:
+                raise ValueError(f"level {level} hPa not found exactly once in {levels.tolist()}")
+            index.append(int(matches[0]))
+        index = np.asarray(index)
+        order = np.argsort(index)
+        sorted_index = index[order]
+        contiguous = sorted_index.size > 0 and np.all(np.diff(sorted_index) == 1)
+        block = variable[rec, slice(int(sorted_index[0]), int(sorted_index[-1]) + 1) if contiguous else sorted_index.tolist(), :, :]
+        block = _to_float32(block).reshape(sorted_index.size, -1)
+        # Columns in the wanted order, cells first
+        out = np.empty((block.shape[1], index.size), dtype=np.float32)
+        out[:, order] = block.T
+        return out
 
 
 READERS = {"ncol": NcolReader, "latlon": LatLonReader, "latlon_level": LatLonLevelReader}

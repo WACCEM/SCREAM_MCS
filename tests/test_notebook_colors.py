@@ -26,6 +26,8 @@ STANDARD = {
     "plot_env_climo_profiles_scream_e3sm_obs": {"obs": "obs", "scream3_ctl": "3km_ctl", "scream3_tune": "3km_tune", "scream13_ctl": "13km_ctl", "scream13_tune": "13km_tune",
                                                 "e3sm25": "25km", "e3sm100": "100km"},
     "analyze_mcs_env_composites_land_ocean": {"obs": "obs", "gsmap": "gsmap", "3km_CTL": "3km_ctl", "3km_TUNE": "3km_tune", "13km_CTL": "13km_ctl", "13km_TUNE": "13km_tune", "25km": "25km", "100km": "100km"},
+    "plot_mcs_env_bivariate_rain_land_ocean": {"obs": "obs", "gsmap": "gsmap", "3km_CTL": "3km_ctl", "3km_TUNE": "3km_tune", "13km_CTL": "13km_ctl", "13km_TUNE": "13km_tune", "25km": "25km", "100km": "100km"},
+    "plot_mcs_env_conditional_rain_land_ocean": {"obs": "obs", "gsmap": "gsmap", "3km_CTL": "3km_ctl", "3km_TUNE": "3km_tune", "13km_CTL": "13km_ctl", "13km_TUNE": "13km_tune", "25km": "25km", "100km": "100km"},
     "plot_mcs_heavyrain_sensitivity_e3sm": {"obs": "obs", "ne120": "25km", "ne30": "100km"},
 }
 

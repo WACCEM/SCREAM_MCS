@@ -7,7 +7,50 @@
 #   level_hpa                             pressure level: selects the level of pressure-level files, is the pressure of q_from_rh / rh_from_q,
 #                                         and masks the variable where the surface pressure (source key ps) is below the level
 #   units, long_name                      written to the Parquet column metadata
+#   derive: buoyancy                      lower-tropospheric buoyancy (mcsenv/buoyancy.py): component cape | subsat | total, inputs t, q (profiles),
+#                                         ps, t_2m and q_2m or td_2m (2-m air temperature / humidity or dewpoint), vertical (hybrid | level_var |
+#                                         levels_hpa); an input "stream.var" is a variable of another stream of the same group
+# A stream with static: true is one file without a time axis (the 0.1 degree land mask): every sample uses its single field.
 # Note: write 3.6e6 as 3600000.0 (YAML 1.1 reads 3.6e6 as a string).
+
+# ---------------------------------------------------------------------------------------------------------------------------------
+# Templates (YAML anchors) used by several sources; the loader reads only 'defaults' and 'sources'
+# ---------------------------------------------------------------------------------------------------------------------------------
+templates:
+  # Land fraction of the circle from the 0.1 degree IMERG land-sea mask (percent of water, 100 = ocean): the same mask for every source
+  landmask_grid: &landmask_grid {stream: landmask, lat: lat, lon: lon, area: cos_lat}
+  landmask_stream: &landmask_stream
+    root: /global/cfs/cdirs/m1867/zfeng/gpm/map_data
+    pattern: IMERG_landmask_180W-180E_60S-60N.nc
+    reader: latlon
+    grid: imerg_0p1
+    static: true
+    variables:
+      landfrac: {from: landseamask, scale: -0.01, offset: 1.0, units: "1"}
+  # Buoyancy of ERA5: T and Q on the pressure levels 1000-500 hPa (picked by value), SP, 2-m temperature and dewpoint, each in its own stream
+  buoy_era5: &buoy_era5
+    derive: buoyancy
+    units: K
+    inputs: {t: T, q: era5_q.Q, ps: era5_sp.SP, t_2m: era5_2t.VAR_2T, td_2m: era5_2d.VAR_2D}
+    vertical: {level_var: level, level_units: hPa, levels_hpa: [1000, 975, 950, 925, 900, 875, 850, 825, 800, 775, 750, 700, 650, 600, 550, 500]}
+  # Buoyancy of SCREAM-decadal: native hybrid levels (p = hyam * 1e5 + hybm * ps), 2-m air temperature and specific humidity
+  buoy_scream_hybrid: &buoy_scream_hybrid
+    derive: buoyancy
+    units: K
+    inputs: {t: T_mid, q: qv, ps: ps, t_2m: T_2m, q_2m: qv_2m}
+    vertical: {hybrid: {hyam: hyam, hybm: hybm, p0: 100000.0}}
+  # Buoyancy of SCREAM Cess2: 3-D output remapped to the 37 ERA5 pressure levels (p_levs in Pa; fill values below the ground)
+  buoy_scream_plev: &buoy_scream_plev
+    derive: buoyancy
+    units: K
+    inputs: {t: T_mid, q: qv, ps: ps, t_2m: T_2m, q_2m: qv_2m}
+    vertical: {level_var: p_levs, level_units: Pa}
+  # Buoyancy of E3SM: named 2-D pressure-level fields T1000 ... T500 and Q1000 ... Q500 (extrapolated below the ground), TREFHT, QREFHT
+  buoy_e3sm_plev: &buoy_e3sm_plev
+    derive: buoyancy
+    units: K
+    inputs: {t: "T{level}", q: "Q{level}", ps: PS, t_2m: TREFHT, q_2m: QREFHT}
+    vertical: {levels_hpa: [1000, 950, 900, 850, 800, 750, 700, 650, 600, 550, 500]}
 
 defaults:
   diameters_km: [200, 400, 600]     # circle diameters in km
@@ -79,6 +122,7 @@ sources:
     ps: {stream: era5_sp, var: SP}
     grids:
       era5: {stream: era5_q, lat: latitude, lon: longitude, area: cos_lat}
+      imerg_0p1: *landmask_grid
     streams:
       era5_q:
         root: /pscratch/sd/w/wcmca1/ERA5/e5.oper.an.pl
@@ -119,6 +163,30 @@ sources:
         reader: latlon
         grid: era5
         variables: {}
+      # Buoyancy: T on pressure levels, 2-m temperature and dewpoint, read from the ERA5 archive on CFS (not in the pscratch copy); 2000-2029
+      era5_t:
+        root: /global/cfs/cdirs/m3522/cmip6/ERA5/e5.oper.an.pl
+        pattern: "20[012]???/e5.oper.an.pl.128_130_t.ll025sc.*.nc"
+        reader: latlon_level
+        grid: era5
+        level_dim: level
+        variables:
+          BL_CAPE:   {<<: *buoy_era5, component: cape}
+          BL_SUBSAT: {<<: *buoy_era5, component: subsat}
+          BL_TOT:    {<<: *buoy_era5, component: total}
+      era5_2t:
+        root: /global/cfs/cdirs/m3522/cmip6/ERA5/e5.oper.an.sfc
+        pattern: "20[012]???/e5.oper.an.sfc.128_167_2t.ll025sc.*.nc"
+        reader: latlon
+        grid: era5
+        variables: {}
+      era5_2d:
+        root: /global/cfs/cdirs/m3522/cmip6/ERA5/e5.oper.an.sfc
+        pattern: "20[012]???/e5.oper.an.sfc.128_168_2d.ll025sc.*.nc"
+        reader: latlon
+        grid: era5
+        variables: {}
+      landmask: *landmask_stream
 
   # ------------------------------------------------------------------------------------------------------------------------------
   GSMaP:
@@ -129,6 +197,7 @@ sources:
     ps: {stream: era5_sp, var: SP}
     grids:
       era5: {stream: era5_q, lat: latitude, lon: longitude, area: cos_lat}
+      imerg_0p1: *landmask_grid
     streams:
       era5_q:
         root: /pscratch/sd/w/wcmca1/ERA5/e5.oper.an.pl
@@ -169,6 +238,30 @@ sources:
         reader: latlon
         grid: era5
         variables: {}
+      # Buoyancy: T on pressure levels, 2-m temperature and dewpoint, read from the ERA5 archive on CFS (not in the pscratch copy); 2000-2029
+      era5_t:
+        root: /global/cfs/cdirs/m3522/cmip6/ERA5/e5.oper.an.pl
+        pattern: "20[012]???/e5.oper.an.pl.128_130_t.ll025sc.*.nc"
+        reader: latlon_level
+        grid: era5
+        level_dim: level
+        variables:
+          BL_CAPE:   {<<: *buoy_era5, component: cape}
+          BL_SUBSAT: {<<: *buoy_era5, component: subsat}
+          BL_TOT:    {<<: *buoy_era5, component: total}
+      era5_2t:
+        root: /global/cfs/cdirs/m3522/cmip6/ERA5/e5.oper.an.sfc
+        pattern: "20[012]???/e5.oper.an.sfc.128_167_2t.ll025sc.*.nc"
+        reader: latlon
+        grid: era5
+        variables: {}
+      era5_2d:
+        root: /global/cfs/cdirs/m3522/cmip6/ERA5/e5.oper.an.sfc
+        pattern: "20[012]???/e5.oper.an.sfc.128_168_2d.ll025sc.*.nc"
+        reader: latlon
+        grid: era5
+        variables: {}
+      landmask: *landmask_stream
 
   # ------------------------------------------------------------------------------------------------------------------------------
   3km_CTL:
@@ -177,6 +270,7 @@ sources:
     ps: null                         # pressure-level fields below the ground are masked (fill values) in the files
     grids:
       ne30pg2: {stream: inst3h, lat: lat, lon: lon, area: area}
+      imerg_0p1: *landmask_grid
     streams:
       inst3h:
         root: /pscratch/sd/w/wcmca1/SCREAM-decadal/output.scream.decadal.3hourlyINST_ne30pg2
@@ -197,15 +291,22 @@ sources:
         grid: ne30pg2
         variables:
           prw: {from: VapWaterPath, units: "kg m-2"}
+          BL_CAPE:   {<<: *buoy_scream_hybrid, component: cape}
+          BL_SUBSAT: {<<: *buoy_scream_hybrid, component: subsat}
+          BL_TOT:    {<<: *buoy_scream_hybrid, component: total}
+      landmask: *landmask_stream
 
   # ------------------------------------------------------------------------------------------------------------------------------
   3km_TUNE:
     label: "3-km TUNE (SCREAM Cess2 ne1024; environment coarsened to ne30pg2, prw on ne120pg2)"
-    tracks: /global/cfs/cdirs/m1867/zfeng/E3SM/SCREAMv1/cess2/global/mcs/stats/mcs_tracks_final_combined_tropics_2019_2021.parquet
+    # The tracking re-run of 2026-12 with area_method latlon (the first tracking had a fixed 100 km2 pixel; archived in
+    # .../SCREAM-decadal/cess2/archive_20261202_fixed_area/). The same file is in E3SM/SCREAMv1/cess2/global/mcs/stats/ once wcmca1 has swapped it in
+    tracks: /global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/cess2/stats/mcs_tracks_final_combined_tropics_2019_2021.parquet
     ps: null
     grids:
       ne30pg2:  {stream: inst3h, lat: lat, lon: lon, area: area}
       ne120pg2: {stream: inst3h_ne120, lat: lat, lon: lon, area: area}
+      imerg_0p1: *landmask_grid
     streams:
       inst3h:
         root: /pscratch/sd/w/wcmca1/SCREAMv1-cess2/run/output.3hi_ne30pg2
@@ -219,13 +320,17 @@ sources:
           omega850: {from: omega_at_850hPa, level_hpa: 850, units: "Pa s-1"}
           omega500: {from: omega_at_500hPa, level_hpa: 500, units: "Pa s-1"}
           pr:       {derive: sum, inputs: [precip_liq_surf_mass_flux, precip_ice_surf_mass_flux], scale: 3600000.0, units: "mm h-1"}
-      inst3h_ne120:                   # only 2019-08-01 .. 2020-04-10 so far; prw is NaN for later tracks (recorded as coverage)
+      inst3h_ne120:                   # only 2019-08-01 .. 2020-04-10 so far; prw and the buoyancy are NaN for later tracks (recorded as coverage)
         root: /pscratch/sd/w/wcmca1/SCREAMv1-cess2/run/output.3hi_ne120pg2
         pattern: "3hi_ne120pg2_dyamond3.INSTANT.nhours_x3.????-??-??-?????.nc"
         reader: ncol
         grid: ne120pg2
         variables:
           prw: {from: VapWaterPath, units: "kg m-2"}
+          BL_CAPE:   {<<: *buoy_scream_plev, component: cape}
+          BL_SUBSAT: {<<: *buoy_scream_plev, component: subsat}
+          BL_TOT:    {<<: *buoy_scream_plev, component: total}
+      landmask: *landmask_stream
 
   # ------------------------------------------------------------------------------------------------------------------------------
   25km:
@@ -234,6 +339,7 @@ sources:
     ps: {stream: h1, var: PS}        # E3SM extrapolates below the ground: mask with the surface pressure
     grids:
       ne120pg2: {stream: h1, lat: lat, lon: lon, area: area}
+      imerg_0p1: *landmask_grid
     streams:
       h1:
         root: /pscratch/sd/p/plma/e3sm_scratch/v3/E3SMv3_ne120/run
@@ -247,6 +353,10 @@ sources:
           rh500:    {derive: rh_from_q, inputs: {q: Q500, t: T500}, level_hpa: 500, scale: 100.0, units: "%"}
           omega500: {from: OMEGA500, level_hpa: 500, units: "Pa s-1"}
           pr:       {from: PRECT, scale: 3600000.0, units: "mm h-1"}
+          BL_CAPE:   {<<: *buoy_e3sm_plev, component: cape}
+          BL_SUBSAT: {<<: *buoy_e3sm_plev, component: subsat}
+          BL_TOT:    {<<: *buoy_e3sm_plev, component: total}
+      landmask: *landmask_stream
 
   # ------------------------------------------------------------------------------------------------------------------------------
   100km:
@@ -255,6 +365,7 @@ sources:
     ps: {stream: h3, var: PS}
     grids:
       ne30pg2: {stream: h3, lat: lat, lon: lon, area: area}
+      imerg_0p1: *landmask_grid
     streams:
       h3:
         root: /pscratch/sd/p/plma/e3sm_scratch/egu2025/ctl.fr/run
@@ -266,6 +377,7 @@ sources:
           rh850:    {from: RH850, level_hpa: 850, units: "%"}
           omega500: {from: OMEGA500, level_hpa: 500, units: "Pa s-1"}
           pr:       {derive: sum, inputs: [PRECC, PRECL], scale: 3600000.0, units: "mm h-1"}
+      landmask: *landmask_stream
 
   # ------------------------------------------------------------------------------------------------------------------------------
   13km_CTL:
@@ -277,6 +389,7 @@ sources:
     ps: null                         # pressure-level fields below the ground are masked (fill values) in the files
     grids:
       ne30pg2: {stream: inst3h, lat: lat, lon: lon, area: area}
+      imerg_0p1: *landmask_grid
     streams:
       inst3h:
         root: /pscratch/sd/w/wcmca1/SCREAM-decadal/ne256/ctl
@@ -297,6 +410,10 @@ sources:
         grid: ne30pg2
         variables:
           prw: {from: VapWaterPath, units: "kg m-2"}
+          BL_CAPE:   {<<: *buoy_scream_hybrid, component: cape}
+          BL_SUBSAT: {<<: *buoy_scream_hybrid, component: subsat}
+          BL_TOT:    {<<: *buoy_scream_hybrid, component: total}
+      landmask: *landmask_stream
 
   # ------------------------------------------------------------------------------------------------------------------------------
   13km_TUNE:
@@ -307,6 +424,7 @@ sources:
     ps: null                         # pressure-level fields below the ground are masked (fill values) in the files
     grids:
       ne30pg2: {stream: inst3h, lat: lat, lon: lon, area: area}
+      imerg_0p1: *landmask_grid
     streams:
       inst3h:
         root: /pscratch/sd/w/wcmca1/SCREAM-decadal/ne256/tune
@@ -327,3 +445,7 @@ sources:
         grid: ne30pg2
         variables:
           prw: {from: VapWaterPath, units: "kg m-2"}
+          BL_CAPE:   {<<: *buoy_scream_hybrid, component: cape}
+          BL_SUBSAT: {<<: *buoy_scream_hybrid, component: subsat}
+          BL_TOT:    {<<: *buoy_scream_hybrid, component: total}
+      landmask: *landmask_stream

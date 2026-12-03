@@ -8,11 +8,27 @@ A *variable spec* is the dictionary of one standard variable inside a stream of 
 
 The value of a spec is ``derived * scale + offset`` (defaults 1 and 0). ``level_hpa`` is the pressure level of the variable: it selects the level
 of pressure-level files (ERA5), is the pressure of the formulas, and switches on the below-ground mask when the source defines a surface pressure.
+
+**Lower-tropospheric buoyancy** (``derive: buoyancy``, see ``buoyancy.py``): one component of B_L from profiles::
+
+    BL_CAPE: {derive: buoyancy, component: cape, units: K,
+              inputs: {t: T_mid, q: qv, ps: ps, t_2m: T_2m, q_2m: qv_2m},          # or td_2m: a 2-m dewpoint instead of q_2m
+              vertical: {hybrid: {hyam: hyam, hybm: hybm, p0: 100000.0}}}          # or {level_var: p_levs, level_units: Pa}
+                                                                                  # or {levels_hpa: [1000, ..., 500]} (ERA5 / named fields)
+
+``component`` is ``cape``, ``subsat`` or ``total`` (BL_CAPE, BL_SUBSAT, BL_TOT, in K). An input may name a variable of another stream of the
+same group as ``stream.var`` (ERA5 keeps every variable in its own files). ``t`` and ``q`` are profiles: a 3-D variable (read with
+``read_profile``), or a name template such as ``T{level}`` that is expanded with ``levels_hpa`` into 2-D fields (E3SM ``T1000``, ``T950``, ...).
+Optional ``params``: ``pbl_depth_hpa`` (100), ``lft_top_hpa`` (500), ``theta_e0`` (340). The three components of one input set are computed once.
 """
 
 from __future__ import annotations
 
+import json
+
 import numpy as np
+
+from .buoyancy import lower_tropospheric_buoyancy, q_from_dewpoint
 
 # Ratio of the gas constants of dry air and water vapour (Rd / Rv), as used by the atmosphere models
 EPS = 0.622
@@ -90,6 +106,14 @@ def raw_names(spec):
     # A plain variable reads one raw name; a derived variable reads every input (a list for ``sum``, a role dictionary for the formulas)
     if "from" in spec:
         return [spec["from"]]
+    if spec.get("derive") == "buoyancy":
+        # Buoyancy: the input references as written (``stream.var`` or a ``{level}`` template), then the vertical-coordinate variables
+        vertical = spec.get("vertical") or {}
+        hybrid = vertical.get("hybrid") or {}
+        names = [str(v) for v in (spec.get("inputs") or {}).values()]
+        names += [hybrid[k] for k in ("hyam", "hybm") if hybrid.get(k)]
+        names += [vertical["level_var"]] if vertical.get("level_var") else []
+        return names
     inputs = spec.get("inputs")
     if isinstance(inputs, dict):
         return list(inputs.values())
@@ -152,3 +176,94 @@ def mask_below_ground(value, ps_pa, level_hpa):
     out = np.array(value, dtype=np.float64, copy=True)
     out[~(np.asarray(ps_pa, dtype=np.float64) >= float(level_hpa) * 100.0)] = np.nan
     return out
+
+
+# ----------------------------------------------------------------------------------------------------------------------------------
+# Lower-tropospheric buoyancy (derive: buoyancy)
+# ----------------------------------------------------------------------------------------------------------------------------------
+# Component of the spec -> key of the result of ``lower_tropospheric_buoyancy``
+BUOYANCY_COMPONENTS = {"cape": "BL_CAPE", "subsat": "BL_SUBSAT", "total": "BL_TOT"}
+# Roles of the inputs: profiles (with a vertical axis) and fields of the surface
+BUOYANCY_PROFILE_ROLES = ("t", "q")
+BUOYANCY_SURFACE_ROLES = ("ps", "t_2m", "q_2m", "td_2m")
+
+
+def split_reference(reference, own_stream):
+    """Stream and variable of an input reference: ``"stream.var"`` names a variable of another stream, a plain name one of the own stream.
+
+    Args:
+        reference: input reference from the configuration.
+        own_stream: name of the stream that defines the variable spec.
+
+    Returns:
+        (stream name, variable name).
+    """
+    if "." in reference:
+        stream, name = reference.split(".", 1)
+        return stream, name
+    return own_stream, reference
+
+
+def is_level_template(name):
+    """True when a variable name is a template of named 2-D level fields (``T{level}`` -> ``T1000``, ``T950``, ...)."""
+    return "{level}" in name
+
+
+def level_field_names(template, levels_hpa):
+    """Names of the 2-D level fields of a template, for example ``T{level}`` with [1000, 950] -> ``["T1000", "T950"]``.
+
+    Args:
+        template: name with ``{level}``.
+        levels_hpa: pressure levels in hPa (whole numbers are written without decimals).
+
+    Returns:
+        list of variable names, in the order of ``levels_hpa``.
+    """
+    return [template.format(level=int(level) if float(level).is_integer() else level) for level in levels_hpa]
+
+
+def buoyancy_references(spec, own_stream):
+    """The (stream, variable) of every input role of a buoyancy spec.
+
+    Args:
+        spec: buoyancy variable spec.
+        own_stream: stream that defines the spec.
+
+    Returns:
+        dict role -> (stream, variable name or ``{level}`` template); roles ``t``, ``q``, ``ps``, ``t_2m`` and ``q_2m`` or ``td_2m``.
+    """
+    return {role: split_reference(str(reference), own_stream) for role, reference in spec["inputs"].items()}
+
+
+def buoyancy_key(spec):
+    """Key of the input set of a buoyancy spec: the three components with the same inputs, vertical coordinate and parameters share it.
+
+    Args:
+        spec: buoyancy variable spec.
+
+    Returns:
+        JSON string of the inputs, the vertical coordinate and the parameters.
+    """
+    return json.dumps({k: spec.get(k) for k in ("inputs", "vertical", "params")}, sort_keys=True, default=str)
+
+
+def buoyancy_fields(spec, t, q, p, ps, t_2m, q_2m=None, td_2m=None):
+    """All three buoyancy components of one input set (cells x levels), in K.
+
+    Args:
+        spec: buoyancy variable spec (only ``params`` is used: ``pbl_depth_hpa``, ``lft_top_hpa``, ``theta_e0``).
+        t, q: temperature (K) and specific humidity (kg/kg), shape (n_cells, n_levels).
+        p: level pressure in Pa, shape (n_levels,) or (n_cells, n_levels).
+        ps, t_2m: surface pressure (Pa) and 2-m air temperature (K), shape (n_cells,).
+        q_2m: 2-m specific humidity (kg/kg), or None when ``td_2m`` is given.
+        td_2m: 2-m dewpoint (K), turned into q with the surface pressure (ERA5); None when ``q_2m`` is given.
+
+    Returns:
+        dict ``BL_CAPE``, ``BL_SUBSAT``, ``BL_TOT`` of float64 arrays (n_cells,).
+    """
+    params = spec.get("params") or {}
+    # The 2-m humidity: given directly, or from the 2-m dewpoint and the surface pressure
+    if q_2m is None:
+        q_2m = q_from_dewpoint(td_2m, ps)
+    return lower_tropospheric_buoyancy(t, q, p, ps, t_2m, q_2m, lev_axis=-1, pbl_depth=float(params.get("pbl_depth_hpa", 100.0)) * 100.0,
+                                       lft_top=float(params.get("lft_top_hpa", 500.0)) * 100.0, theta_e0=float(params.get("theta_e0", 340.0)))
