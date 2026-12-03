@@ -64,19 +64,20 @@ Validation scripts (kept because they document how far the numbers can be truste
 
 Tests: `python -m pytest tests/test_env_monthly_*.py` from `scream/` (69 tests; the pipeline tests need NCO and run a real `ncremap`).
 
-## Data on CFS (inventory, updated 2026-11-30)
+## Data on CFS (inventory, updated 2026-12-03)
 
-The monthly maps are archived on CFS in `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/monthly_env/` (group m1867; 1,509 files, 15.0 GB), a copy of the pscratch
-working copy `/pscratch/sd/f/feng045/mcs_env/monthly` with the same layout, **except `ERA5/native/`**. On 2026-11-30 every dataset was reprocessed with the
+The monthly maps are archived on CFS in `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/monthly_env/` (group m1867; 1,888 files, 62.5 GB), a copy of the pscratch
+working copy `/pscratch/sd/f/feng045/mcs_env/monthly` with the same layout (`ERA5/native/` included since 2026-12-03). On 2026-11-30 every dataset was reprocessed with the
 humidity profiles, 2 m humidity and layer means, and the files on CFS were replaced after the checks (`rsync -rt`, nothing deleted; a full-checksum dry run
 `rsync -rcn` with the same excludes reports no difference). Before the copy, `prw`, `hus850`, `hur500`, `wap500` and `ps` of every new native, 1 degree and
-climatology file were compared with the files of 2026-11-23 / 11-30 they replace: bit-for-bit identical in all seven datasets. **`ERA5/native/` on CFS is
-still the 2-D version of 2026-11-23** (0.25 degree, 1.68 GB); the version with the 3-D fields (19.6 GB) is on pscratch only and can be remade from the ERA5
-archive (`make_monthly_native.py --config config/ERA5.yaml`, about 40 minutes with 64 workers on one node).
+climatology file were compared with the files of 2026-11-23 / 11-30 they replace: bit-for-bit identical in all seven datasets. **ERA5 on CFS is complete
+since 2026-12-03:** all 314 native files with the 3-D fields (0.25 degree, 46.6 GB), the 314 1 degree files, the 6 climatologies and the 18 run reports, 1995-01 ..
+2021-02 (every model period lies inside; no ERA5 month after 2021-02 was made, none is needed); a full-checksum `rsync -rcn` against pscratch reports no
+difference. The earlier 2-D native files of 2007-2017 (132 files, 1.68 GB) were moved to `ERA5/archive_20261203_native_2d/` (nothing deleted).
 
 | dataset | months | native grid | 1 degree | climatology | period of the climatology |
 |---|---|---|---|---|---|
-| `ERA5` | 132 (2007-01 .. 2017-12) | 132 files, 1.68 GB (0.25 degree, 2-D only) | 132 files, 1.44 GB | 124 MB | 2007-2017, 11 files per calendar month |
+| `ERA5` | 314 (1995-01 .. 2021-02; 2006 included, added 2026-12-02) | 314 files with the 3-D fields, 46.6 GB (on CFS since 2026-12-03) | 314 files, 3.41 GB | 6 files, 750 MB | 1995-2005, 2007-2017, 2009-2011, 2009-2020, **2010-2020** (default period of `config/ERA5.yaml` since 2026-12-02), 2019-08 .. 2021-02 |
 | `3km_CTL` | 127 of 132 (1995-01 .. 2005-12; 5 empty inputs) | 127 files, 529 MB (ne30pg2) | 127 files, 1.34 GB | 120 MB | 1995-2005, 10-11 per calendar month |
 | `3km_TUNE` | 19 (2019-08 .. 2021-02) | 19 files, 79 MB (ne30pg2) | 19 files, 200 MB | 124 MB | March-July once, August-February twice |
 | `13km_CTL` | 132 (1995-01 .. 2005-12) | 132 files, 551 MB (ne30pg2) | 132 files, 1.39 GB | 120 MB | 1995-2005, 11 per calendar month |
@@ -88,10 +89,10 @@ Every file holds `prw`, `hus850`, `hur500`, `wap500`, `ps`, `huss`, `hus_sfc850`
 (dimension `plev`, Pa) (CMIP names, "What the numbers are" below); `<dataset>/{native,latlon_1deg,climo,_reports}`, file names
 `env_<dataset>_native_<YYYYMM>.nc`, `env_<dataset>_1deg_<YYYYMM>.nc`, `env_<dataset>_1deg_monthly_climo_<YYYYMM>_<YYYYMM>.nc`; `_reports` are the run reports of the steps (CSV). `monthly_env/maps/` holds the
 SCRIP grids and the bilinear weight files (`grid_g1deg.nc`, `grid_era5_025.nc` 96 MB, `map_era5_025_to_g1deg_bilinear.nc` 114 MB, `map_ne120pg2_to_g1deg_bilinear.nc` 45 MB, `map_ne30pg2_to_g1deg_bilinear.nc` 13 MB;
-they are made in seconds by `make_weights.py`). Not copied: the run logs and `ERA5/native/`. The notebooks `../../Notebooks/mcs_resolution/plot_global_env_climo_scream_e3sm_obs.ipynb`
+they are made in seconds by `make_weights.py`). Not copied: the run logs. The notebooks `../../Notebooks/mcs_resolution/plot_global_env_climo_scream_e3sm_obs.ipynb`
 (maps) and `plot_env_climo_profiles_scream_e3sm_obs.ipynb` (box profiles) read this copy and write their figures to
 `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/figures_resolution/{env_map,env_profiles}/`. The processing root `data_root` of `config/grids.yaml` stays on pscratch (the working copy); after reprocessing copy again with
-`rsync -rt --no-owner --no-group --no-perms --chmod=D2770,F660 --exclude=/logs --exclude=/ERA5/native /pscratch/sd/f/feng045/mcs_env/monthly/ /global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/monthly_env/`.
+`rsync -rt --no-owner --no-group --no-perms --chmod=D2770,F660 --exclude=/logs /pscratch/sd/f/feng045/mcs_env/monthly/ /global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/monthly_env/`.
 The near-storm environment is in `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/mcs_env/` (see `../README.md`).
 
 ## Configuration
@@ -154,8 +155,25 @@ file) and `latlon` (regular, any number of files per month); a new layout is one
   of the ne30pg2 maps have no weights (the outermost source cell centre is at 88.9 degrees) and are missing; the maps are shown between 60S and
   60N. Bilinear interpolation from 0.25 degree samples only the nearest points; a conservative map would average. `method` in `grids.yaml`.
 * **Climatology.** Unweighted mean of the monthly means of each calendar month over the period; `nmonths` gives the files per calendar month
-  (Cess2: March to July once, August to February twice). The climatologies cover different periods (OBS 2007-2017, 3 km CTL and both 13 km sets 1995-2005, 3 km TUNE
-  2019-08 .. 2021-02, 25 km 2009-2011, 100 km 2009-2020, the periods of the MCS rain-map climatologies), so compare them as climatologies.
+  (Cess2: March to July once, August to February twice). The climatologies cover different periods (3 km CTL and both 13 km sets 1995-2005, 3 km TUNE
+  2019-08 .. 2021-02, 25 km 2009-2011, 100 km 2009-2020, the periods of the MCS rain-map climatologies; ERA5 has a climatology of each of these periods
+  and of 2007-2017 and 2010-2020), so compare them as climatologies.
+* **ERA5 after 2019-05** (2026-12-02). The ERA5 archive on CFS has monthly-mean pressure-level files (`e5.oper.an.pl.monthly`) only until 2019-05, so
+  2019-06 .. 2021-02 are made with `config/ERA5_hourly_qr.yaml` (the same dataset name, so the same folders): Q and R are averaged from the daily files of
+  hourly Q and R (as W always is). Checked on 2019-05, the last month with both: the hourly average equals the monthly-mean files to float32 precision
+  (largest relative difference 1.7e-6, rms 6e-6 g/kg for the humidity variables and 2e-5 % for RH; the same masks), the other variables are bit-identical.
+  Averaging hourly files is slow (every variable group reads the month's 31 files once: about 1 h per month and worker, 2 h for the 21 months with 21 workers).
+* **Which ERA5 period is the reference?** (`compare_era5_climo_periods.py`, 2026-12-02; tables and figure in `ERA5/_reports/era5_climo_period_*`.) For every model the
+  ERA5 climatology of its own period is compared with ERA5 2010-2020 (the IMERGv7 / GSMaPv8 MCS tracking period): ``rms(ERA5 own - ERA5 2010-2020) / rms(model - ERA5 own)``
+  over 60S-60N, largest over the five seasons: 100 km (2009-2020) 0.04-0.08; 3 km CTL and 13 km CTL (1995-2005) 0.27-0.41; 13 km TUNE (1995-2005, smaller biases) 0.32-0.53;
+  25 km (2009-2011) 0.41-0.53; 3 km TUNE (19 months 2019-08 .. 2021-02) 0.51-0.64. ERA5 1995-2005 is drier than 2010-2020 (tropical TCWV about -1 kg m-2, Qv850 about
+  -0.2 g/kg, tropical-mean profile up to 0.25 g/kg at 800-850 hPa, RH500 -1 to -2.5 %), 15-25 % of the zonal-mean biases of the CTL runs; the larger rms ratios come from
+  regional patterns (ENSO phases of the shorter periods). 2007-2017 against 2010-2020: TCWV -0.2 (rms 0.35) kg m-2, Qv850 -0.05 (rms 0.09) g/kg. The annual tropical-mean
+  RH at 150 hPa of ERA5 shows no step at 2000 or 2007 (55.6-58.1 %, 1995-2020). The rule of the plan (the reference may be shared when every ratio is at most 0.2) is not
+  met. **Decision (user, 2026-12-03): every run is compared with ERA5 of its own period** (key `era5_climo` of `SOURCES` in the map and profile notebooks
+  `plot_global_env_climo_scream_e3sm_obs.ipynb`, `plot_env_climo_profiles_scream_e3sm_obs.ipynb`); the ERA5 map of panel (a), the black ERA5 line and its
+  interannual band are ERA5 2010-2020 (the IMERGv7 / GSMaPv8 MCS tracking period). Before 2026-12-03 every run was compared with ERA5 2007-2017. The review
+  figures of the choice (both references side by side) are in `figures_resolution/env_map/era5_reference_review/` on CFS.
 * **Compression.** Every file is netCDF4 with deflate level 4 and shuffle, chunked by time step (3-D variables also by level); `check_compression` runs after every written file
   and `check_env_monthly.py` on all of them.
 

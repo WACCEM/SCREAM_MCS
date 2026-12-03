@@ -1,4 +1,4 @@
-"""Tests of the functions of ``Notebooks/mcs_resolution/plot_global_env_climo_scream_e3sm_obs.ipynb``: the ERA5 interannual band of the zonal mean, the two fill styles of the maps, and the choice of the variables.
+"""Tests of the functions of ``Notebooks/mcs_resolution/plot_global_env_climo_scream_e3sm_obs.ipynb``: the ERA5 interannual band of the zonal mean, the two fill styles of the maps, the choice of the variables, and the ERA5 reference of each run (its own period).
 
 The notebook is self-contained, so the tests run its cells tagged ``functions`` / ``config`` (imports, configuration, function definitions: no cell that reads data)
 and call the functions on small synthetic fields in which the answer is recomputed with plain numpy.
@@ -342,3 +342,28 @@ def test_the_new_humidity_variables_of_the_configuration(nb):
         assert np.all(np.diff(bias) > 0) and np.allclose(bias, -bias[::-1]), key
         assert np.all(np.diff(np.array(variables[key]["levels"], dtype=float)) > 0), key
     assert nb["SEASONS"] == ["ANN", "DJF", "MAM", "JJA", "SON"] and nb["inline_seasons"] == ["ANN"]
+
+
+def test_every_run_is_compared_with_era5_of_its_own_period(nb):
+    """Since 2026-12-03 every run has the ERA5 climatology of its own period as bias reference (era5_climo: the same _<YYYYMM>_<YYYYMM>.nc ending as
+    its climatology); the ERA5 shown in panel (a) and the zonal-mean band are 2010-2020."""
+    sources = nb["SOURCES"]
+    assert sources["obs"]["climo"].endswith("env_ERA5_1deg_monthly_climo_201001_202012.nc") and sources["obs"]["period"] == "2010-2020"
+    assert tuple(nb["obs_iqr_years"]) == (2010, 2020)
+    expected = {"scream3_ctl": "199501_200512", "scream3_tune": "201908_202102", "scream13_ctl": "199501_200512", "scream13_tune": "199501_200512",
+                "e3sm25": "200901_201112", "e3sm100": "200901_202012"}
+    # Loop over the runs: the ERA5 reference has the period of the run's own climatology
+    for key, tag in expected.items():
+        cfg = sources[key]
+        assert cfg["climo"].endswith(f"_{tag}.nc") and cfg["era5_climo"] == f"{nb['ERA5_CLIMO']}_{tag}.nc", key
+    assert "era5_climo" not in sources["obs"]
+
+
+def test_bias_titles_name_the_era5_period(nb):
+    """The bias panel titles of the figure loop name the ERA5 period of each run: '3-km (CTL − ERA5 1995-2005)', '25-km − ERA5 2009-2011'."""
+    assert nb["bias_title"]("3-km CTL", "ERA5 1995-2005") == "3-km (CTL − ERA5 1995-2005)"
+    assert nb["bias_title"]("25-km", "ERA5 2009-2011") == "25-km − ERA5 2009-2011"
+    loop = [c for c in json.loads(NOTEBOOK.read_text())["cells"] if c["cell_type"] == "code" and "biases = [" in "".join(c["source"])]
+    assert len(loop) == 1
+    text = "".join(loop[0]["source"])
+    assert "own_reference(season, vkey, skey)" in text and "SOURCES[k]['period']" in text

@@ -1,5 +1,5 @@
 """Tests of the functions of ``Notebooks/mcs_resolution/plot_env_climo_profiles_scream_e3sm_obs.ipynb``: box selection, box means with the
-below-ground rule, season means, the ERA5 band over single months, and the figure with its map inset.
+below-ground rule, season means, the ERA5 band over single months, the figure with its map inset, and the bias of every run against ERA5 of its own period.
 
 The cells tagged 'config' and 'functions' of the notebook are run; the data are synthetic.
 Run from the scream folder:  python -m pytest tests/test_env_profile_notebook.py
@@ -206,3 +206,41 @@ def test_saved_figures_are_24_bit_png(nb, tmp_path):
     ax.plot([0, 1], [0, 1])
     path = nb["save_figure"](fig, "x.png", str(tmp_path / "figs"), 50)
     assert Image.open(path).mode == "RGB"
+
+
+def test_each_run_is_compared_with_era5_of_its_own_period(nb):
+    """With ref_profiles (ERA5 of each run's period) the right panel shows every run minus its own reference, the title says so and the legend
+    names the periods; the band stays relative to the ERA5 line of the left panel. Without ref_profiles every run is compared with that line."""
+    profiles = _profiles(nb)
+    band = (profiles["obs"] - 3.0, profiles["obs"] + 2.0)
+    runs = [k for k in nb["SOURCES"] if k != "obs"]
+    refs = {key: profiles["obs"] - 1.0 - 0.5 * i for i, key in enumerate(runs)}      # a different reference for every run
+    spec = nb["VARIABLES"]["hur"]
+    fig, _ = nb["plot_profile_pair"](nb["BOXES"]["atl"], "JJA", spec, PLEV, profiles, band=band, n_months=33, ref_profiles=refs)
+    bx = fig.axes[1]
+    curves = {mcolors.to_rgba(line.get_color()): line.get_xdata() for line in bx.get_lines()[: len(runs)]}
+    # Loop over the runs: the line of the run's color is its profile minus its own reference
+    for key in runs:
+        assert np.allclose(curves[mcolors.to_rgba(nb["SOURCES"][key]["color"])], profiles[key] - refs[key]), key
+    x = bx.collections[0].get_paths()[0].vertices[:, 0]
+    assert x.min() == pytest.approx(-3.0) and x.max() == pytest.approx(2.0)
+    assert bx.get_title(loc="left") == "(b) Model − ERA5 of the same period"
+    texts = [t.get_text() for t in fig.legends[0].get_texts()]
+    assert "ERA5 (2010-2020)" in texts and "3-km CTL (1995-2005)" in texts and "3-km TUNE (2019-08 to 2021-02)" in texts
+    # Without ref_profiles: every run minus the ERA5 line, as before
+    fig, _ = nb["plot_profile_pair"](nb["BOXES"]["atl"], "JJA", spec, PLEV, profiles, band=band, n_months=33)
+    bx = fig.axes[1]
+    curves = {mcolors.to_rgba(line.get_color()): line.get_xdata() for line in bx.get_lines()[: len(runs)]}
+    for key in runs:
+        assert np.allclose(curves[mcolors.to_rgba(nb["SOURCES"][key]["color"])], profiles[key] - profiles["obs"]), key
+    assert bx.get_title(loc="left") == "(b) Model − ERA5"
+
+
+def test_the_era5_reference_of_every_run_has_the_run_period(nb):
+    """era5_climo of every run ends like its climatology (_<YYYYMM>_<YYYYMM>.nc); the ERA5 line and the band are 2010-2020."""
+    sources = nb["SOURCES"]
+    assert sources["obs"]["climo"].endswith("_201001_202012.nc") and tuple(nb["obs_years"]) == (2010, 2020)
+    # Loop over the runs: same period tag
+    for key, cfg in sources.items():
+        if key != "obs":
+            assert cfg["era5_climo"].startswith(nb["ERA5_CLIMO"]) and cfg["era5_climo"][-16:] == cfg["climo"][-16:], key

@@ -495,3 +495,93 @@ Patterns reused (not imports): time batching and Parquet columns from `get_env_v
   after projecting the grid (`center_grid` + `transform_first`); all 385 bias panels and 77 full-field panels then match the block drawing (<= 0.6 % edge pixels); the committed annual figures were
   not affected; regression test in `tests/test_env_notebook.py` (fails on the old code). **New notebook** `plot_env_climo_profiles_scream_e3sm_obs.ipynb` (West Pacific and Tropical Atlantic annual +
   4 seasons, Bay of Bengal 90E 15N JJA; ERA5 25-75 % band over single months; box means checked independently). Scripts and logs: `~/.claude_tmp_verify/mcs_env/prof/`. Not committed (user review).
+- 2026-12-02 VERSION 1.2: BUOYANCY + CIRCLE LAND FRACTION; LAURA'S UPDATE; FIGS. 6-8 NOTEBOOKS; ERA5 CLIMATOLOGY PERIODS (user request; plan approved after two review
+  rounds: `/global/homes/f/feng045/.claude/plans/laura-has-updated-her-typed-curry-of-9bcdc29b-d284-48a4-a471-06a8198a60aa.md`). **Laura's repository (2a124b9, 2026-11-28)**: her
+  `MCS_filter` now uses two initial non-MCS steps (`min2v` lists; reproduced exactly by `apply_criteria` with her options: SCREAM 2,437, IMERGv6 3,073, IMERGv7 9,624 tracks), adds a
+  circle land-fraction filter (lifetime sum of LANDFRAC in a 2-degree circle <= 0.1) and a 90th-percentile duration cut; her figures show B_L,CAPE / B_L,SUBSAT (her m s-2 values x 104.8;
+  exact factor 103.98); `plot_conditional_rain_distribution` labels the IQR as "95% CI" for `stat='median'`; `plot_mcs_env_bivariate...` n/a. **User decisions:** p90 (applied), no circle
+  filter in the notebooks but a `landfrac` variable, 2 x 4 composite panels keeping RH, 2 x 4 bivariate layout with 13 km, 3-km TUNE 3-D from `3hi_ne120pg2`, 25-km buoyancy from its
+  pressure-level fields, surface node = 2-m air temperature / humidity (the reference used the skin temperature `TS`, line 309). **Code (v1.2.0):** `mcsenv/buoyancy.py` (vectorised,
+  documented, reference-equal over the ocean to 1e-12), readers `read_profile` / `read_static`, `derive: buoyancy` (cross-stream `stream.var`, `T{level}` templates, hybrid / level_var /
+  levels_hpa), static streams, circles before reading (profile variables only on circle cells), checker brute force for BL_* and landfrac, `validate_buoyancy.py`, `templates` anchors in
+  `sources.yaml`. Tests: 168 passed (new `test_mcs_env_buoyancy.py` 9, `test_mcs_env_buoyancy_pipeline.py` 7, `test_mcs_env_rain_notebooks.py` 7; mutations caught except one equivalent
+  mutant). **Validation:** ERA5 vs Tsai's hackathon fields (2019-01-15, 4 h, 5,400 2-degree boxes): corr 0.9991-0.9995, mean diff <= 0.02 K, rms 0.14-0.28 K; SCREAM native 128 levels
+  vs 37 ERA5 / 11 E3SM levels: rms <= 0.12 / 0.28 K (spread 3-9 K); SCREAM `qv` = specific humidity, `p_mid = hyam*1e5 + hybm*ps`. landfrac vs pf_landfrac (13-km CTL 1995): ocean
+  median 0.000 (p95 0.013), land 0.97; Laura's circle rule keeps 93.7 % of the ocean tracks. **Production** (staging `mcs_env_dev/v1.2`, scripts and logs
+  `~/.claude_tmp_verify/mcs_env/v12/`): model sources 13-km CTL / TUNE, 3-km CTL 1995-2005, 3-km TUNE 2019-2021, 25-km 2009-2011, 100-km 2009-2020 (landfrac only): every year
+  passes the checker (9,576 recomputed values, 0 mismatches) and keeps every v1.1 column bit for bit (yearly and combined files); promoted to `$SCRATCH/mcs_env` (v1.1 files moved to
+  `mcs_env_dev/v1.1_replaced`, not deleted) and copied to CFS (checksum dry run clean, bytes equal). ERA5 sources (T, 2t, 2d read from the CFS archive): 15-18 min per year with 128
+  workers (1.3-1.5 x v1.1), in progress. **ERA5 monthly**: 1995-01 .. 2006-12 written (50 min, 64 workers); the CFS archive has monthly-mean Q and R only until 2019-05, so
+  2019-06 .. 2021-02 use `config/ERA5_hourly_qr.yaml` (Q, R averaged from the hourly files; check month 2019-05 against the monthly files). Nothing committed.
+- 2026-12-02 17:20 HANDOFF (user disconnects): v1.2 promoted + on CFS for 7 of 8 sources (OBS_2010_2020 too: 42,200,688 rows, 2,200 recomputed values, 0 mismatches, v1.1
+  columns bit-identical); GSMaP 2010-2013 done and checked in staging, 2014-2015 partial (part files kept, locks removed). The three notebooks are edited / new but not run on the new data (no
+  buoyancy figures yet). ERA5 monthly 1995-01 .. 2021-02 complete and on CFS with 6 climatologies; the 2019-06 .. 2021-02 months average hourly Q and R (the CFS monthly
+  files end in 2019-05; equal to float32 precision on 2019-05). The ERA5 reference period is not negligible (decision rule fails: ratios 0.27-0.64 except 100 km): the map
+  notebooks stay on 2007-2017 until the user decides. Next steps and exact commands: `scream/mcs_environment/tmp/HANDOFF_2026-12-02_buoyancy_v12.md`.
+- 2026-12-02 19:40 RESUMED AND COMPLETED (user: "complete the remaining tasks"): GSMaP 2014-2020 on two nodes (lock-shared, 15-21 min per year), all 11 years pass the checker
+  (2,200 recomputed values, 0 mismatches) and keep the v1.1 columns bit for bit; promoted (combined 36,182,040 rows) and copied to CFS (checksum dry run 0 differences). **All eight
+  sources are v1.2** (13,976 recomputed values in total). The three notebooks were previewed on a dev copy (one fix: the rain axis of the conditional figures now ends at 1.15 x the
+  largest upper quartile shown instead of the 99th percentile), then executed in place: composites 137 s (robust ocean / land tracks: IMERGv7 33,986 / 30,612, GSMaPv8 27,443 / 26,274,
+  3-km CTL 22,573 / 26,229, 3-km TUNE 3,743 / 3,030, 13-km CTL 29,748 / 23,401, 13-km TUNE 31,826 / 20,412, 25-km 854 / 1,130, 100-km 700 / 850 with the p90 cut), bivariate 16 s,
+  conditional 33 s; figures, tables and `env_initiation_*.parquet` in CFS `figures_resolution/mcs_env/`. Ocean medians: B_L,CAPE IMERGv7 0.6-0.9 K, models 1.1-1.8 K; B_L,SUBSAT
+  IMERGv7 5 -> 3.5 K, 3-km / 13-km CTL 7-8.5 K, TUNE runs 5-6.5 K. Tests 63 + earlier 168 pass. Nodes released. **Open:** the ERA5 reference period of the map / profile notebooks
+  (user decision); commit (user review).
+- 2026-12-02 23:25 REVIEW ROUND v12b, Task A done (plan `~/.claude/plans/update-mcs-buoyancy-enchanted-moore-of-6d195892-e14a-47c7-b281-6d98941f33a2.md`; cell sources and
+  backups `~/.claude_tmp_verify/mcs_env/v12b/`). **Composite:** bold suptitles and panel titles; ω labels as a text ω (`ω$_{850\,hPa}$`), so the symbol is bold too; outputs
+  unchanged (16 `env_initiation_*` / `robust_tracks_*` parquet md5 identical before / after). **Bivariate:** STIXGeneral; one ω level per figure (no ω500 fallback); `LAYOUT`
+  removed, panels in `SOURCES` order column by column in `NROWS = 2` (letters (a) IMERGv7, (b) GSMaPv8, (c) 3-km CTL, ...); square panels (`PANEL_SIZE` 2.6 in, `ax.set_box_aspect(1)`,
+  `plot_bivariate(..., figsize=)` override); bold source title, `(n=33,986)` right, not bold; empty panels name what is missing (`no ω850hPa`, `no Qv850hPa, no ω850hPa`); new
+  sample-size figures `env_bivariate_*_counts.png` (YlOrRd log per source, counts with commas, quintile numbers 1-5). **Conditional:** STIXGeneral, fonts x `FONT_SCALE` 1.25,
+  bold titles (a)-(c), the condition of (b) on line 2, legend below the axis (n with commas); ascent figures ω850 only (`OMEGA_VAR`; 25 km / 100 km left out, named in the legend
+  title); x axis = bins with data ± half a bin (adapts when a source is commented out; edge tick labels dropped so they do not touch panel (c)); `obs_style='fill'` (IMERGv7 gray,
+  GSMaPv8 silver, alpha 0.5, zorder 1; model bars zorder 3) drawn for B_L,SUBSAT as `*_obsfill.png` for review. Tests: `test_mcs_env_rain_notebooks.py` rewritten for the new
+  behaviour (14 tests); the whole `tests/` folder 332 passed. All three notebooks executed in place on nid200019 (composite 137 s, bivariate 25 s, conditional 43 s), 0 errors, every
+  figure inspected. Demo without 25 km (copies in `mcs_env_dev/nb_dev_v12b/demo_no25km/`): runs, letters close up, x limits adapt. **ERA5 reference review** (user question; the
+  figures did not exist): `~/.claude_tmp_verify/mcs_env/era5_ref/compare_era5_reference_maps.py` (runs the notebook's config / functions cells; the notebook is unchanged) ->
+  CFS `figures_resolution/env_map/era5_reference_review/{ref_2010_2020,ref_own_period,side_by_side}/` (11 variables, ANN) + `bias_summary_ANN.csv`; spot check of prw 3-km CTL
+  against a plain xarray computation: equal. rms(own period) / rms(2010-2020): 3-km / 13-km CTL 0.85 (prw, hus850, hus_850_700), 13-km TUNE 0.77-0.81 (prw, hus_850_700), 3-km TUNE
+  1.05-1.12 and 25 km 1.03-1.10 (worse with their own short periods), 100 km 0.99-1.01. **Open:** user review (obs-fill variant, ERA5 reference choice); then Task B (Cess2
+  latlon re-run + all downstream products) and Task C (rain volume). Nothing committed.
+- 2026-12-03 09:45 TASK B (Cess2 3-km TUNE tracking re-run with `area_method: latlon`, every downstream product) and TASK C (rain volume). **Tracking:** template
+  `mcs_resolution/tracking/scream_cess2/config_mcs_tbpf_SCREAMv1-Cess2_latlon_template.yml`, campaign `gen_cess2_tracking_campaign.py` (pinned `tbpf_code_a73fd65`; track
+  configs `verify_step_outputs: False`, the pinned idfeature check lists input files that a catalog input does not have), pilot across the Aug/Sep 2019 seam passed; old tree renamed
+  `/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs_archive_20261202_fixed_area` (nothing deleted); 20 track jobs 62484197..62484229 + 4-node stats 62484230, all COMPLETED;
+  `check_cess2_latlon_rerun.py tracks` / `run`: all months and outputs complete. First tracking -> re-run: robust MCSs 79,370 -> 90,752, tropics Parquet 54,010 -> 65,037 tracks,
+  global 78,785 -> 90,114; median volrain / rain / (123.64 cos lat) 0.817 -> 1.000 (tropics); MCS share of the rain within 30 degrees 55.1 -> 56.6 %; environment medians at
+  initiation nearly unchanged (prw 55.4 -> 55.3 mm, omega850 -0.123 -> -0.119 Pa/s, BL_SUBSAT 4.86 -> 4.91 K; table `~/.claude_tmp_verify/cess2_latlon/before_after_table.md`).
+  **Products redone:** tidy Parquet + rain-map climatology (scratch + CFS `SCREAM-decadal/cess2/`, wcmca1 staging; md5 86/86), rainrate_hist 3km_TUNE (13,920 1-degree files,
+  checks complete, CFS), environment 3km_TUNE (65,037 tracks, 2,639,241 rows, 516 recomputed values, 0 mismatches; promoted + CFS), Sahel movie (rank 1 still 2020-08-15, score
+  200 -> 243; movie + contact sheet remade), HPSS: job 62515607 (xfer) zstash create of the whole new tree into the NEW `/home/f/feng045/SCREAMv1-cess2_mcs_latlon` (59,449 files +
+  27,840 links, 626 GB; `mcs_resolution/tracking/scream_cess2/hpss/slurm_zstash_cess2_latlon.sbatch`: index read-back, zstash check of every tar, 12 sample files restored and
+  compared) RUNNING at this entry. Old copies: `archive_20261202_fixed_area/` folders beside the new ones (pscratch and CFS: `cess2/`, `mcs_rainhist/`, `mcs_env/`,
+  `figures_resolution/`, Sahel `v2/`). `rainrate_hist/hpss/slurm_zstash_1deg.sbatch TARGET=cess2` now exits (it would mix the new 1-degree files into the old archive).
+  **Task C:** composite adds `total_volrain` to `TRACK_COLUMNS` and `total_total_volrain` (sum of the hourly rain volume, mm km2) to `summarize_tracks`, the robust-track lists and
+  `env_initiation_*.parquet`; bivariate `RAIN_VAR = 'total_total_volrain'`; conditional the same with `RAIN_SCALE = 1e6`, `RAIN_UNIT = 'km$^3$'`. Tests updated (env suites 34
+  passed). Composite 138 s, bivariate 22 s, conditional 40 s, 0 errors; the env_initiation files of the 7 other sources are unchanged apart from the new column; 3-km TUNE robust
+  ocean / land 3,743 / 3,030 -> 4,979 / 3,721; volume / rain about 122 for every source. Study notebooks re-run in place, 0 errors, every figure looked at:
+  `plot_tropical_mcs_trackstats_all_sources` (now reads `SCREAM-decadal/cess2/stats`; 1010 s), `plot_global_mcs_climo_rainmap_scream_e3sm_obs` (1280 s; 3-km TUNE
+  mean MCS cloud frequency 5.12 -> 5.20, total precipitation unchanged), `plot_tropical_rainrate_pdf_all_sources` (33 s; only the MCS rain percentiles of 3-km TUNE move,
+  e.g. 3.74 -> 3.71 mm/h). The figures of the first tracking: CFS `figures_resolution/archive_20261202_fixed_area/{mcs,mcs_rainhist,mcs_env}`. `tests/`: 332 passed. **User:** run `scripts/cess2_cfs_swap_latlon_wcmca1.sh --dry-run`, then for real, as wcmca1.
+  Nothing committed.
+- 2026-12-03 13:55 ROUND B (after the Cess2 re-run; plan approved 12:45). **Conditional-rain notebook:** every figure shades the observations (`OBS_STYLE = 'fill'`:
+  IMERGv7 gray, GSMaPv8 silver IQR bands under the model error bars); one example with error bars for every source at the end (`ERRORBAR_EXAMPLE`: B_L,SUBSAT, ocean, no
+  omega constraint -> `env_conditional_rain_blsubsat_allomega_ocean_errorbars.png`); the four `*_obsfill.png` review files were byte-identical to the new B_L,SUBSAT figures
+  and were deleted; `env_conditional_rain_bins.csv` identical (1,766 x 9) to the table of the pre-edit code. **ERA5 reference (user decision):** the map and profile notebooks
+  compare every run with ERA5 of its own period (`era5_climo` of `SOURCES`: 3-km CTL, 13-km CTL / TUNE 1995-2005; 3-km TUNE 2019-08..2021-02; 25 km 2009-2011; 100 km
+  2009-2020); the ERA5 map of panel (a), the black zonal / profile line and the gray band are ERA5 2010-2020 (were 2007-2017). Checks: the notebook's ANN area-mean biases equal
+  the `ref_own_period` rows of `era5_reference_review/bias_summary_ANN.csv` for all 66 variable x run pairs (largest relative difference 3.3e-5 = the CSV's 5 digits);
+  the profile table: 924 run rows = value minus the ERA5 profile of the run's period recomputed from the files (max difference 1.5e-14). Runs on nid200041 (job 62539454):
+  conditional 47 s, profiles 129 s, maps 566 s, 0 errors; tests: 337 passed (5 new). **Swap script fix:** the dry run of `scripts/cess2_cfs_swap_latlon_wcmca1.sh` as
+  wcmca1 stopped because the rain-map climatology had its original only in feng045's pscratch folder (mode 770, group feng045: unreadable for wcmca1). The climatology is now
+  in `/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/stats/monthly/` (md5 = staged = feng045 copy), the fallback is gone (`[ -r ]`, the error names the path); the staged copy
+  had group feng045 and is now m1867 (also `mcs_rainhist/{3km_TUNE,archive_20261202_fixed_area}` and the new climatology in CFS `cess2/monthly`); a dry run of the script
+  without the user check reaches the end (63 staged files) and a permission walk finds every original readable for group m1867; CFS copy
+  `/global/cfs/cdirs/m1867/zfeng/cess2_cfs_swap_latlon_wcmca1.sh` replaced. **ERA5 on CFS:** all 314 native files with the 3-D fields (46.6 GB) copied, the 132 old 2-D
+  files moved to `monthly_env/ERA5/archive_20261203_native_2d/`; `rsync -rcn`: native 314, latlon_1deg 314, climo 6, _reports 18, 0 differences. No ERA5 month after
+  2021-02 was made (user: not needed; every model period ends by 2021-02). **3-km TUNE files read by the notebooks:** CFS = pscratch by checksum (cess2 stats + monthly,
+  mcs_rainhist, mcs_env without the `_index` cache, monthly_env, staging). **HPSS:** job 62515607 (new archive `/home/f/feng045/SCREAMv1-cess2_mcs_latlon`) DONE 12:36
+  (87,289 members, zstash check of all, samples identical). Update of the old archive `/home/f/feng045/SCREAMv1-cess2`: copies into the tree
+  `mcs/derived_products/{mcs_env_3km_TUNE,mcs_rainhist_3km_TUNE,sahel_movie}` (31 files), `mcs/hpss_first_run_only_names_20261203.txt` (41,831 names under mcs/ that only
+  the first run has: zstash extract takes the newest tar for a name stored twice, the README says to delete these after an extract of "mcs/*"), `mcs/README_hpss_restore.txt`;
+  job 62537405 (`mcs_resolution/tracking/scream_cess2/hpss/slurm_zstash_cess2_update.sbatch`, include `mcs/*` and `mcs_archive_20261202_fixed_area/stats/*`: 59,548 files,
+  27,840 links, 641 GB; its inline checks were tested on simulated indexes, 5 cases) RUNNING at this entry. Nothing committed.

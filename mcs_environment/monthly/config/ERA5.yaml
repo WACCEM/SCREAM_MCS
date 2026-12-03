@@ -8,7 +8,8 @@
 
 name: ERA5
 label: "ERA5 (0.25 degree)"
-period: {start: 2007-01, end: 2017-12}      # the MCS-IDC observation period
+period: {start: 2010-01, end: 2020-12}      # the climatology period of the reference: the IMERGv7 / GSMaPv8 MCS tracking period (2007-2017 until 2026-12-02);
+                                            # the monthly files cover 1995-01 .. 2021-02 (all model periods), other climatologies with --start / --end
 calendar: standard
 grid: era5_025
 
@@ -38,9 +39,10 @@ streams:
     profile:
       hur: {raw: R, mask_below_ground: ps}                        # %
 
-  # There is no monthly W: the daily files of hourly W (37 levels per record) are averaged. This is the copy on pscratch (2006-12 .. 2018-01).
+  # There is no monthly W: the daily files of hourly W (37 levels per record) are averaged. The ERA5 archive on CFS (1940 ..); the months
+  # 2007-2017 were made from the pscratch copy of the same files (/pscratch/sd/w/wcmca1/ERA5/e5.oper.an.pl, 2006-12 .. 2021-01)
   w_hourly:
-    root: /pscratch/sd/w/wcmca1/ERA5/e5.oper.an.pl
+    root: /global/cfs/projectdirs/m3522/cmip6/ERA5/e5.oper.an.pl
     pattern: "{yyyy}{mm}/e5.oper.an.pl.128_135_w.ll025sc.*.nc"
     layout: latlon
     expected_records_per_day: 24

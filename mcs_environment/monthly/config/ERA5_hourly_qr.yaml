@@ -1,0 +1,75 @@
+# ERA5 for the months after 2019-05: the archive on CFS (e5.oper.an.pl.monthly) has monthly-mean Q and R only until 2019-05, so Q and R are averaged
+# here from the daily files of hourly Q and R (37 levels per record), as W always is. Everything else is the same as config/ERA5.yaml (same name, so
+# the files go to the same ERA5 folders). The ERA5 monthly-mean files are means of the hourly analyses: checked on 2019-05 (the last month with both,
+# processed under the name ERA5_hourly_qr_check), see monthly/README.md. Use it only for 2019-06 and later:
+#   make_monthly_native.py --config config/ERA5_hourly_qr.yaml --start 2019-06 --end 2021-02
+name: ERA5
+label: "ERA5 (0.25 degree; Q and R from hourly files)"
+period: {start: 2019-06, end: 2021-02}      # the months without monthly-mean Q and R files (the climatologies are made with config/ERA5.yaml)
+calendar: standard
+grid: era5_025
+
+streams:
+  # Q: the daily files of hourly Q (37 levels per record), averaged over all records of the month
+  q_hourly:
+    root: /global/cfs/projectdirs/m3522/cmip6/ERA5/e5.oper.an.pl
+    pattern: "{yyyy}{mm}/e5.oper.an.pl.128_133_q.ll025sc.*.nc"
+    layout: latlon
+    expected_records_per_day: 24
+    plev_select:
+      hus850: {raw: Q, plev_hpa: 850, mask_below_ground: ps}      # kg kg-1
+    profile:
+      hus: {raw: Q, mask_below_ground: ps}                        # kg kg-1, the levels of variables.yaml
+    # Layer means from the pressure levels and the monthly-mean surface pressure (the ground is the bottom of the lowest layer)
+    layer_mean:
+      hus_sfc850:  {raw: Q, mask_below_ground: ps}
+      hus_850_700: {raw: Q, mask_below_ground: ps}
+      hus_700_500: {raw: Q, mask_below_ground: ps}
+
+  # R: the daily files of hourly R, averaged over all records of the month
+  r_hourly:
+    root: /global/cfs/projectdirs/m3522/cmip6/ERA5/e5.oper.an.pl
+    pattern: "{yyyy}{mm}/e5.oper.an.pl.128_157_r.ll025sc.*.nc"
+    layout: latlon
+    expected_records_per_day: 24
+    plev_select:
+      hur500: {raw: R, plev_hpa: 500, mask_below_ground: ps}      # %
+    profile:
+      hur: {raw: R, mask_below_ground: ps}                        # %
+
+  # There is no monthly W: the daily files of hourly W (37 levels per record) are averaged. The ERA5 archive on CFS (1940 ..); the months
+  # 2007-2017 were made from the pscratch copy of the same files (/pscratch/sd/w/wcmca1/ERA5/e5.oper.an.pl, 2006-12 .. 2021-01)
+  w_hourly:
+    root: /global/cfs/projectdirs/m3522/cmip6/ERA5/e5.oper.an.pl
+    pattern: "{yyyy}{mm}/e5.oper.an.pl.128_135_w.ll025sc.*.nc"
+    layout: latlon
+    expected_records_per_day: 24
+    plev_select:
+      wap500: {raw: W, plev_hpa: 500, mask_below_ground: ps}      # Pa s-1
+
+  # Hourly total column water vapour in one file per month: mean over all hourly records
+  tcwv_hourly:
+    root: /global/cfs/projectdirs/m3522/cmip6/ERA5/e5.oper.an.sfc
+    pattern: "{yyyy}{mm}/e5.oper.an.sfc.128_137_tcwv.ll025sc.*.nc"
+    layout: latlon
+    expected_records_per_day: 24
+    direct:
+      prw: {raw: TCWV}                                            # kg m-2
+
+  # 2 m specific humidity: ERA5 stores the 2 m dewpoint; q is computed from every hourly dewpoint and surface pressure, then averaged
+  dewpoint_hourly:
+    root: /global/cfs/projectdirs/m3522/cmip6/ERA5/e5.oper.an.sfc
+    pattern: "{yyyy}{mm}/e5.oper.an.sfc.128_168_2d.ll025sc.*.nc"
+    layout: latlon
+    expected_records_per_day: 24
+    dewpoint:
+      huss: {raw: VAR_2D, surface_pressure: {pattern: "{yyyy}{mm}/e5.oper.an.sfc.128_134_sp.ll025sc.*.nc", raw: SP}}   # kg kg-1
+
+  # Hourly surface pressure: monthly mean, used for the below-ground mask and written as `ps`
+  sp_hourly:
+    root: /global/cfs/projectdirs/m3522/cmip6/ERA5/e5.oper.an.sfc
+    pattern: "{yyyy}{mm}/e5.oper.an.sfc.128_134_sp.ll025sc.*.nc"
+    layout: latlon
+    expected_records_per_day: 24
+    direct:
+      ps: {raw: SP}                                               # Pa
