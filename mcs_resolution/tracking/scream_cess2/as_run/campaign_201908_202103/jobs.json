@@ -1,0 +1,170 @@
+[
+ {
+  "name": "track201908",
+  "kind": "track",
+  "script": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/slurm_track201908.sh",
+  "needs": [],
+  "config": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/config_mcs_tbpf_SCREAMv1-Cess2_latlon_template_track201908.yml"
+ },
+ {
+  "name": "track201909",
+  "kind": "track",
+  "script": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/slurm_track201909.sh",
+  "needs": [],
+  "config": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/config_mcs_tbpf_SCREAMv1-Cess2_latlon_template_track201909.yml"
+ },
+ {
+  "name": "track201910",
+  "kind": "track",
+  "script": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/slurm_track201910.sh",
+  "needs": [],
+  "config": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/config_mcs_tbpf_SCREAMv1-Cess2_latlon_template_track201910.yml"
+ },
+ {
+  "name": "track201911",
+  "kind": "track",
+  "script": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/slurm_track201911.sh",
+  "needs": [],
+  "config": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/config_mcs_tbpf_SCREAMv1-Cess2_latlon_template_track201911.yml"
+ },
+ {
+  "name": "track201912",
+  "kind": "track",
+  "script": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/slurm_track201912.sh",
+  "needs": [],
+  "config": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/config_mcs_tbpf_SCREAMv1-Cess2_latlon_template_track201912.yml"
+ },
+ {
+  "name": "track202001",
+  "kind": "track",
+  "script": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/slurm_track202001.sh",
+  "needs": [],
+  "config": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/config_mcs_tbpf_SCREAMv1-Cess2_latlon_template_track202001.yml"
+ },
+ {
+  "name": "track202002",
+  "kind": "track",
+  "script": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/slurm_track202002.sh",
+  "needs": [],
+  "config": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/config_mcs_tbpf_SCREAMv1-Cess2_latlon_template_track202002.yml"
+ },
+ {
+  "name": "track202003",
+  "kind": "track",
+  "script": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/slurm_track202003.sh",
+  "needs": [],
+  "config": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/config_mcs_tbpf_SCREAMv1-Cess2_latlon_template_track202003.yml"
+ },
+ {
+  "name": "track202004",
+  "kind": "track",
+  "script": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/slurm_track202004.sh",
+  "needs": [],
+  "config": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/config_mcs_tbpf_SCREAMv1-Cess2_latlon_template_track202004.yml"
+ },
+ {
+  "name": "track202005",
+  "kind": "track",
+  "script": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/slurm_track202005.sh",
+  "needs": [],
+  "config": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/config_mcs_tbpf_SCREAMv1-Cess2_latlon_template_track202005.yml"
+ },
+ {
+  "name": "track202006",
+  "kind": "track",
+  "script": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/slurm_track202006.sh",
+  "needs": [],
+  "config": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/config_mcs_tbpf_SCREAMv1-Cess2_latlon_template_track202006.yml"
+ },
+ {
+  "name": "track202007",
+  "kind": "track",
+  "script": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/slurm_track202007.sh",
+  "needs": [],
+  "config": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/config_mcs_tbpf_SCREAMv1-Cess2_latlon_template_track202007.yml"
+ },
+ {
+  "name": "track202008",
+  "kind": "track",
+  "script": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/slurm_track202008.sh",
+  "needs": [],
+  "config": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/config_mcs_tbpf_SCREAMv1-Cess2_latlon_template_track202008.yml"
+ },
+ {
+  "name": "track202009",
+  "kind": "track",
+  "script": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/slurm_track202009.sh",
+  "needs": [],
+  "config": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/config_mcs_tbpf_SCREAMv1-Cess2_latlon_template_track202009.yml"
+ },
+ {
+  "name": "track202010",
+  "kind": "track",
+  "script": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/slurm_track202010.sh",
+  "needs": [],
+  "config": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/config_mcs_tbpf_SCREAMv1-Cess2_latlon_template_track202010.yml"
+ },
+ {
+  "name": "track202011",
+  "kind": "track",
+  "script": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/slurm_track202011.sh",
+  "needs": [],
+  "config": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/config_mcs_tbpf_SCREAMv1-Cess2_latlon_template_track202011.yml"
+ },
+ {
+  "name": "track202012",
+  "kind": "track",
+  "script": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/slurm_track202012.sh",
+  "needs": [],
+  "config": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/config_mcs_tbpf_SCREAMv1-Cess2_latlon_template_track202012.yml"
+ },
+ {
+  "name": "track202101",
+  "kind": "track",
+  "script": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/slurm_track202101.sh",
+  "needs": [],
+  "config": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/config_mcs_tbpf_SCREAMv1-Cess2_latlon_template_track202101.yml"
+ },
+ {
+  "name": "track202102",
+  "kind": "track",
+  "script": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/slurm_track202102.sh",
+  "needs": [],
+  "config": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/config_mcs_tbpf_SCREAMv1-Cess2_latlon_template_track202102.yml"
+ },
+ {
+  "name": "track202103",
+  "kind": "track",
+  "script": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/slurm_track202103.sh",
+  "needs": [],
+  "config": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/config_mcs_tbpf_SCREAMv1-Cess2_latlon_template_track202103.yml"
+ },
+ {
+  "name": "stats201908_202103",
+  "kind": "stats",
+  "script": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/slurm_stats201908_202103.sh",
+  "needs": [
+   "track201908",
+   "track201909",
+   "track201910",
+   "track201911",
+   "track201912",
+   "track202001",
+   "track202002",
+   "track202003",
+   "track202004",
+   "track202005",
+   "track202006",
+   "track202007",
+   "track202008",
+   "track202009",
+   "track202010",
+   "track202011",
+   "track202012",
+   "track202101",
+   "track202102",
+   "track202103"
+  ],
+  "config": "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/campaign/config_mcs_tbpf_SCREAMv1-Cess2_latlon_template_stats201908_202103.yml"
+ }
+]

@@ -1,7 +1,7 @@
 # MCS resolution-sensitivity study: SCREAM 3 km and 13 km, E3SM 25 km and 100 km, and the IMERGv7 and GSMaPv8 observations
 
 This folder holds the **setup of the MCS tracking** of all data sets of the study ([tracking/](tracking)) and the **Sahel MCS animations**
-([animation/](animation)). This page also lists where everything else of the study is. State of the files described here: 2026-11-29.
+([animation/](animation)). This page also lists where everything else of the study is. State of the files described here: 2026-12-03 (the 3-km TUNE tracking was re-run on 2026-12-02/03 with the lat-lon pixel area: section 3).
 
 Contents: [Data sets](#1-data-sets) · [Which files made and describe each data set](#2-config-code-and-statistics-of-each-data-set) ·
 [Differences between the data sets](#3-differences-between-the-data-sets) · [Inventory of scripts and folders](#4-inventory-of-scripts-and-folders) ·
@@ -33,7 +33,7 @@ All data sets are tracked on a 0.1 x 0.1 degree lat-lon grid with hourly Tb and 
 | `obs` | `/pscratch/sd/w/wcmca1/GPM/IR_IMERG_Combined_V07B/<year>/` | `/global/cfs/cdirs/wcm_shr/gsharing/MCS_Global/V3/MCSMIP/config_mcs_tbpf_imergv7_mcsmip.yml` (published with the data; saved with the 2024 dates) | old workflow; the commit is not recorded in this repository |
 | `gsmap` | `/pscratch/sd/w/wcmca1/GSMaP/IR_GSMaP_Combined_V8/<year>/` ([../regrid/gsmap](../regrid/gsmap/README.md); HPSS: section 8) | `tracking/gsmap/as_run/campaign_<year>/` (template: `tracking/gsmap/config_mcs_tbpf_gsmapv8_mcsmip_template.yml`; the science settings of V3) | `run_mcs_tbpf_unified.py` of the pinned worktree `tbpf_code_a73fd65` ([tracking/gsmap](tracking/gsmap/README.md)) |
 | `scream3_ctl` | `/global/cfs/cdirs/e3smdata/simulations/scream-decadal/MCS/input4tracking/ne1024/` | `tracking/obs_scream_decadal/as_run/config_mcs_tbpf_SCREAM_decadal_<year>.yml` | `runscripts/run_mcs_tbpf_mcsmip.py` of the working copy of PyFLEXTRKR-dev (no pinned commit); logs of 2026-06-07 and 06-08 |
-| `scream3_tune` | `/pscratch/sd/w/wcmca1/SCREAMv1-cess2/healpix/SCREAMv1_1H_zoom9_20190801_20210306.zarr` (HEALPix catalog `scream_cess2` of `hackathon/catalog/NERSC/main.yaml`, zoom 9, 1H). **A complete copy of the store is on CFS:** `/global/cfs/cdirs/wcm_shr/SCREAMv1-cess2/SCREAMv1_1H_zoom9_20190801_20210306.zarr` (section 7) | pixel files: `tracking/scream_cess2/config_mcs_tbpf_SCREAMv1-Cess2.yml`; statistics: `..._rows.yml` | pixel files: `run_mcs_tbpf_mcsmip.py` (environment `pyflex-dev`); statistics re-run of 2026-11-16: `run_mcs_tbpf_unified.py` of the pinned worktree `tbpf_code_a4b8ad8` |
+| `scream3_tune` | `/pscratch/sd/w/wcmca1/SCREAMv1-cess2/healpix/SCREAMv1_1H_zoom9_20190801_20210306.zarr` (HEALPix catalog `scream_cess2` of `hackathon/catalog/NERSC/main.yaml`, zoom 9, 1H). **A complete copy of the store is on CFS:** `/global/cfs/cdirs/wcm_shr/SCREAMv1-cess2/SCREAMv1_1H_zoom9_20190801_20210306.zarr` (section 7) | `tracking/scream_cess2/as_run/campaign_201908_202103/` (template `tracking/scream_cess2/config_mcs_tbpf_SCREAMv1-Cess2_latlon_template.yml`; the re-run of 2026-12-02/03 with `area_method: latlon`) | `run_mcs_tbpf_unified.py` of the pinned worktree `tbpf_code_a73fd65`, campaign made by `tracking/scream_cess2/gen_cess2_tracking_campaign.py`. The first tracking (`config_mcs_tbpf_SCREAMv1-Cess2.yml`, `..._rows.yml`; fixed pixel area) is archived (section 3) |
 | `scream13_ctl` | `.../input4tracking/ne256/01/` | `.../as_run/config_mcs_tbpf_SCREAM_ne256_ctl_<year>.yml` | as `scream3_ctl`; logs of 2026-06-09 to 06-11 |
 | `scream13_tune` | `.../input4tracking/ne256/03/` | `.../as_run/config_mcs_tbpf_SCREAM_ne256_tune_<year>.yml` | as `scream3_ctl`; logs of 2026-06-11 to 06-13 |
 | `e3sm25` | `/pscratch/sd/f/feng045/E3SM_polun/ne120_remap_0.1deg/olr_pcp/` | `tracking/e3sm/as_run/ne120_hr10/` (idfeature to identifymcs) and `.../ne120_hr2p0/campaign_<year>/` (matchpf onward) | 10 mm/h campaigns: `tbpf_perf_code` (2009; commit 1e7d2c4), `tbpf_code_a4b8ad8` (2010, 2011). 2 mm/h: `tbpf_code_38ae5d1` |
@@ -61,7 +61,7 @@ animation tools (`animation/sahel_common.py`) for one week each.
 | `obs` | `.../MCS_Global/V3/MCSMIP/mcstracking_mcsmip/<dates>/` (CFS) | `.../MCSMIP/stats_mcsmip/mcsmip_mcs_tracks_final_<dates>.nc` (dense netCDF) | `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/mcs_global_v3/MCSMIP/stats/` (2010-2020; the 2007-2017 files are there too) |
 | `gsmap` | `/pscratch/sd/w/wcmca1/GSMaP/mcs_tbpf/<year>/mcstracking/<dates>/` | `.../GSMaP/mcs_tbpf/<year>/stats/mcs_tracks_final_<dates>.nc` (dense netCDF; also row tables) | `.../SCREAM-decadal/mcs_global_gsmapv8/MCSMIP/stats/` |
 | `scream3_ctl` | `/pscratch/sd/w/wcmca1/SCREAM-decadal/mcs_tbpf/ne1024/<year>/mcstracking/<dates>/` | `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/ne1024/stats/` (dense netCDF) | same folder |
-| `scream3_tune` | `/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/mcstracking/20190803.0000_20210306.0000/` | `/global/cfs/cdirs/m1867/zfeng/E3SM/SCREAMv1/cess2/global/mcs/stats/` (row tables and dense netCDF) | same folder (copy in `SCREAM-decadal/cess2/stats/`) |
+| `scream3_tune` | `/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/mcstracking/20190803.0000_20210306.0000/` | `/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/stats/mcs_tracks_final_20190803.0000_20210306.0000.rows` (row tables; dense netCDF `.nc` beside it). CFS: `/global/cfs/cdirs/m1867/zfeng/E3SM/SCREAMv1/cess2/global/mcs/stats/` after the swap by `scripts/cess2_cfs_swap_latlon_wcmca1.sh` (run as wcmca1) | `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/cess2/stats/` (and the wcmca1 CFS folder after the swap) |
 | `scream13_ctl` | `.../mcs_tbpf/ne256/ctl/<year>/mcstracking/<dates>/` | `.../SCREAM-decadal/ne256/ctl/stats/` (dense netCDF) | same folder |
 | `scream13_tune` | `.../mcs_tbpf/ne256/tune/<year>/mcstracking/<dates>/` | `.../SCREAM-decadal/ne256/tune/stats/` (dense netCDF) | same folder |
 | `e3sm25` | `.../E3SM_polun/ne120_remap_0.1deg/mcs_tbpf_hr2p0/<year>/mcstracking/<dates>/` | `.../mcs_tbpf_hr2p0/<year>/stats/` (row tables and dense netCDF; CFS copy in `m1867/zfeng/E3SM_polun/.../mcs_tbpf_hr2p0/stats/`) | CFS folder of the copy |
@@ -84,12 +84,12 @@ Compared with one config per data set. The same in all: `cloudtb_core/cold/warm`
 |---|---|---|---|---|---|
 | **`heavy_rainrate_thresh` [mm/h]** | 10 | 10 | 10 | 10 | **2.0** |
 | `geolimits` (latitude) | 60 | 65 | 60 | 65 | 60 |
-| `area_method` | `latlon` | `latlon` | not set (code default) | `latlon` | `latlon` |
+| `area_method` | `latlon` | `latlon` | `latlon` (re-run of 2026-12; the first tracking: not set = `fixed`) | `latlon` | `latlon` |
 | `pbc_extended_fraction` | 0.5 | 0.2 | 0.25 | 0.2 | 0.1 |
-| `duration_range` [time steps] | 2-400 | 2-100, `duration_range_auto_update` | 2-650 | 2-100, auto update | 2-400, auto update |
+| `duration_range` [time steps] | 2-400 | 2-100, `duration_range_auto_update` | 2-650, auto update | 2-100, auto update | 2-400, auto update |
 | Tb | `Tb` | from OLR `LW_flux_up_at_model_top` | from OLR `rlut` | from OLR `LW_flux_up_at_model_top` | from OLR `FLUT` |
 | precipitation | `precipitation` | `precip_total_surf_mass_flux` | `pr` | `precip_total_surf_mass_flux` | `PRECT` |
-| other keys only here | `idclouds_hourly: 1`, `idclouds_minute: 30` | | | | `core_operator: lt`, `growth_method: edt`, `calendar` (see below) |
+| other keys only here | `idclouds_hourly: 1`, `idclouds_minute: 30` | | `calendar: standard` (see below) | | `core_operator: lt`, `growth_method: edt`, `calendar` (see below) |
 
 * **GSMaPv8** (`gsmap`) has the settings of the column OBS (V3); only the precipitation input differs ([tracking/gsmap](tracking/gsmap/README.md)).
 * **E3SM threshold.** `heavy_rainrate_thresh` is 2.0 mm/h for E3SM and 10 mm/h for OBS and SCREAM: at 10 mm/h the coarse E3SM runs have very few MCSs
@@ -97,8 +97,27 @@ Compared with one config per data set. The same in all: `cloudtb_core/cold/warm`
   (`mcs_tbpf/`) still exist next to the 2 mm/h ones (`mcs_tbpf_hr2p0/`). The notebooks use 2 mm/h.
 * **Calendar.** The model runs have no 29 February. E3SM 2012, 2016 and 2020 were tracked with `calendar: noleap`, without which tracks are cut at 1 March.
   The SCREAM decadal runs used the old workflow, which has no such key; whether their tracks are cut at 1 March of 1996, 2000 and 2004 has not been checked.
-* **3-km TUNE.** The pixel files are from the older run, the statistics from the re-run. According to the main README the re-run has the identical set of
-  79,370 robust MCSs (same start times and durations); precipitation-feature and movement columns differ in about 4 % of the rows.
+  The 3-km TUNE re-run kept `calendar: standard`, the behavior of its first tracking: its tracks are cut at 1 March 2020.
+* **3-km TUNE: tracking re-run of 2026-12 with the lat-lon pixel area.** The first Cess2 tracking had no `area_method`, so PyFLEXTRKR used `fixed`: every
+  0.1 degree pixel counted as 100 km2 (`pixel_radius` squared), while the other data sets use its true area, 123.6 cos(lat) km2. It was found on 2026-12-02
+  from `total_volrain` = 100 x `total_rain` exactly. The pixel area enters the minimum cloud area, the cold-cloud-shield area (the 40,000 km2 MCS threshold),
+  the PF areas and the rain-volume threshold of the robust MCSs. The whole tracking was run again (2019-08-03 to 2021-03-06: 20 monthly track jobs and one
+  4-node statistics job, `tracking/scream_cess2/gen_cess2_tracking_campaign.py`) with the same input, thresholds and calendar. First tracking -> re-run:
+  robust MCSs 79,370 -> 90,752; median lifetime 14 -> 13 h; median largest cold-cloud area 153,000 -> 158,800 km2; median of
+  `total_volrain / total_rain / (123.64 cos(meanlat))` 0.827 -> 1.000. The tropics Parquet has 65,037 tracks, the global one 90,114.
+  Checks: `tracking/scream_cess2/check_cess2_latlon_rerun.py` (subcommands `tb`, `tracks`, `run`).
+  **The first tracking is archived, nothing was deleted:** its whole tree (pixel files, statistics, monthly and HEALPix maps, mask zarr, 1 degree files) is
+  `/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs_archive_20261202_fixed_area/`. The HPSS zstash archive `/home/f/feng045/SCREAMv1-cess2` holds all its pixel files
+  (with the zarr), tracking folders and 1 degree files; its statistics folder (65 files, 19 of them made after the update of 2026-11-25) is added under its new
+  name `mcs_archive_20261202_fixed_area/stats/` by the update of 2026-12-03 (below); its CFS copies are in `archive_20261202_fixed_area/` folders next to the new
+  ones (`SCREAM-decadal/cess2/`, `mcs_rainhist/`, `mcs_env/`, `figures_resolution/`).
+  **HPSS copies of the re-run (2026-12-03):** (1) `/home/f/feng045/SCREAMv1-cess2_mcs_latlon`, a separate zstash archive of `mcs/` alone as it was at 09:31
+  (59,449 files, 27,840 links; job 62515607, index read back, zstash check of all members, samples identical); (2) the long-lived archive
+  `/home/f/feng045/SCREAMv1-cess2` (zstash root `/pscratch/sd/w/wcmca1/SCREAMv1-cess2`) updated with the whole `mcs/` tree, including
+  `mcs/derived_products/` (environment `mcs_env_3km_TUNE/`, rain-rate histograms `mcs_rainhist_3km_TUNE/`, the Sahel movie and contact sheet) and the rain-map
+  climatology in `mcs/stats/monthly/` (job 62537405, `tracking/scream_cess2/hpss/slurm_zstash_cess2_update.sbatch`; state: the PLAN log). In archive (2) the first
+  tracking keeps tars 000000 .. 0000ae under the same names `mcs/...`; zstash extract takes the newest tar for a name stored twice, but 41,831 names exist only in
+  the first run: after an extract of `"mcs/*"` delete the names of `mcs/hpss_first_run_only_names_20261203.txt` (`mcs/README_hpss_restore.txt`).
 
 ## 4. Inventory of scripts and folders
 
@@ -112,7 +131,7 @@ Paths are relative to the `scream` repository unless they start with `/`.
 | | `gen_{scream,imerg}_mcs_monthly_stats_taskfarmer.py` (monthly MCS rain maps), `slurm_zstash_to_hpss.sh`, `config_mcs_SCREAM_decadal_HsiYen.yml` (config of Hsi-Yen Ma) |
 | `tracking/obs_scream_decadal/as_run/` | frozen record: per-year configs and job scripts (git-ignored), TaskFarmer task lists and job scripts, `logs/` (git-ignored). Contents are unchanged, so they still name the old folder `tracking_decadal/`. No per-year IMERG job scripts were kept |
 | `tracking/obs_scream_decadal/jobs/` | where the generators write from now on (git-ignored) |
-| `tracking/scream_cess2/` | `config_mcs_tbpf_SCREAMv1-Cess2.yml` and `..._rows.yml`, `slurm_SCREAM-Cess2_global.sh`, `..._global_dask.sh`, `..._stats_rerun.sh`, `rebuild_zarr_metadata.py` (input store, section 7) |
+| `tracking/scream_cess2/` | the re-run of 2026-12: `config_mcs_tbpf_SCREAMv1-Cess2_latlon_template.yml`, `gen_cess2_tracking_campaign.py`, `check_cess2_latlon_rerun.py`, `as_run/campaign_201908_202103/` (configs, job scripts, `jobs.json`, `submissions.jsonl`), `hpss/slurm_zstash_cess2_latlon.sbatch` (HPSS: the new tree as a separate archive), `hpss/slurm_zstash_cess2_update.sbatch` (HPSS: zstash update of the long-lived archive `/home/f/feng045/SCREAMv1-cess2` with the new tree, its `derived_products/` and the first run's statistics). The first tracking: `config_mcs_tbpf_SCREAMv1-Cess2.yml` and `..._rows.yml`, `slurm_SCREAM-Cess2_global.sh`, `..._global_dask.sh`, `..._stats_rerun.sh`. `rebuild_zarr_metadata.py` (input store, section 7) |
 | `tracking/e3sm/` | `gen_heavyrain_sensitivity.py` (2 mm/h production and sensitivity runs), `finalize_production_tree.py` (cross-year links) |
 | `tracking/e3sm/templates/` | **copies**: `config_mcs_tbpf_e3sm_0p1deg_template.yml`, `slurm_tbpf_mcstracking_{track,stats_multinode}.sh` (from `PyFLEXTRKR-dev/config/` at 38ae5d1; the campaigns ran with the version of their pinned code) and `config_mcs_tbpf_e3sm_ne30_0p1deg_template.yml` (it existed only on pscratch) |
 | `tracking/e3sm/as_run/` | **copies** from pscratch. `*_hr10/campaign_<year>/`: `jobs.json`, `submissions.jsonl`, statistics config and job script (one monthly tracking job as example in 2010). `*_hr2p0/campaign_<year>/`: config and job script |
@@ -144,7 +163,7 @@ The SCREAM decadal input files (remapped to 0.1 degree) were made by Hsi-Yen Ma 
 | `scripts/gen_mergir_missing_data_taskfarmer.py`, `calc_mergir_missing_data.py` | MergedIR valid-data counts (OBS mask of the maps) |
 | `rainrate_hist/` | rain-rate histograms on a 1 degree grid from the pixel files ([README](../rainrate_hist/README.md)) |
 | `mcs_environment/` | environment along MCS tracks, and `monthly/` 1 degree monthly environment fields ([README](../mcs_environment/README.md)) |
-| `scripts/cess2_cfs_swap_wcmca1.sh`, `scripts/strip_scream_extra_variables.py` | CFS file handling |
+| `scripts/cess2_cfs_swap_wcmca1.sh`, `scripts/cess2_cfs_swap_latlon_wcmca1.sh`, `scripts/strip_scream_extra_variables.py` | CFS file handling (the two swap scripts are run as wcmca1, which owns the Cess2 CFS folder) |
 
 ### Key notebooks (`Notebooks/mcs_resolution/`)
 
@@ -175,8 +194,19 @@ cd mcs_resolution/tracking/obs_scream_decadal
 python gen_scream_tracking_scripts.py --start-year 2000 --end-year 2000     # writes jobs/config_*.yml and jobs/slurm_*.sh
 ```
 
-**3-km TUNE:** the job scripts in `tracking/scream_cess2/` (the two `global` scripts log to `logs/` of the folder they are submitted from;
-`slurm_SCREAM-Cess2_stats_rerun.sh` writes to the `mcs_rerun` root).
+**3-km TUNE** (new workflow, the re-run of 2026-12). The wrapper uses the campaign generator of the pinned worktree `tbpf_code_a73fd65` (catalog input,
+so no `--input-dir`) and stops if the output root still holds a tracking. The track configs get `verify_step_outputs: False` (the step check of that
+code lists input files, which a catalog input does not have); `check_cess2_latlon_rerun.py tracks` checks the track steps instead.
+
+```bash
+cd mcs_resolution/tracking/scream_cess2
+python gen_cess2_tracking_campaign.py                 # writes <root>/campaign: 20 monthly track jobs + one 4-node stats job (m1867, regular)
+python gen_cess2_tracking_campaign.py --submit        # ... and submits them (stats afterok)
+PYTHONPATH=/pscratch/sd/f/feng045/tbpf_code_a73fd65 python check_cess2_latlon_rerun.py run     # after the stats job (compute node)
+```
+
+The job scripts of the first tracking are still in `tracking/scream_cess2/` (the two `global` scripts log to `logs/` of the folder they are submitted
+from; `slurm_SCREAM-Cess2_stats_rerun.sh` writes to the `mcs_rerun` root).
 
 **E3SM, 10 mm/h** (new workflow). This command is **reconstructed** from the campaign configs and job scripts (ne30, 2010); the exact command line was not saved.
 Run it from the pinned worktree so that queued jobs import that code:
@@ -246,11 +276,14 @@ area = largest cold cloud area in 10^5 km2.
 | `obs` | 2016-07-18 to 07-24 | 1 | 157 | 62 | 25 | 43 | 11.2 | 21 / 0 |
 | `gsmap` | 2016-07-18 to 07-24 | 1 | 153 | 61 | 27 | 43 | 11.2 | 20 / 0 |
 | `scream3_ctl` | 2003-07-22 to 07-28 | 1 | 266 | 48 | 18 | 100 | 14.8 | 16 / 0 |
-| `scream3_tune` | 2020-08-15 to 08-21 | 1 | 200 | 39 | 16 | 53 | 12.1 | 13 / 0 |
+| `scream3_tune` | 2020-08-15 to 08-21 | 1 | 243 | 41 | 16 | 53 | 14.6 | 13 / 0 |
 | `scream13_ctl` | 1999-07-17 to 07-23 | 2 | 219 | 35 | 14 | 102 | 15.4 | 8 / 0 |
 | `scream13_tune` | 2001-08-18 to 08-24 | 1 | 278 | 31 | 15 | 63 | 20.3 | 12 / 1 |
 | `e3sm25` | 2009-08-30 to 09-05 | 1 | 183 | 64 | 35 | 74 | 9.8 | 25 / 0 |
 | `e3sm100` | 2017-06-05 to 06-11 | 1 | 245 | 10 | 6 | 109 | 15.8 | 4 / 0 |
+
+The 3-km TUNE row is that of the tracking re-run of 2026-12 (lat-lon pixel area): the week is still rank 1 (first tracking: score 200, 39 MCSs, area 12.1; the
+larger areas are the true pixel areas). Its movie was made again on 2026-12-03; the first one is in `v2/archive_20261202_fixed_area/`.
 
 These numbers describe **one week picked from each record for its large MCSs**, and the records have different lengths (1.6 to 12 years), so they must not
 be read as a comparison of the data sets.
@@ -270,6 +303,9 @@ rain amount that is drawn, all 168 frames of each animated week (2 and 1 mm/h fo
 | `scream13_tune` | 83 / 90 / **94** | 90 / 95 / **98** |
 | `e3sm25` | 17 / 38 / **73** | 33 / 61 / **90** |
 | `e3sm100` | 17 / 44 / **75** | 35 / 71 / **92** |
+
+The 3-km TUNE row was computed again for the re-run of 2026-12: unchanged (the rain is the same; inside the outlines 90.68 / 95.58 / 97.96 %, first tracking
+90.66 / 95.57 / 97.96 %).
 
 Rain of 30 mm/h and more (violet) is 2-4 % of the drawn rain pixels in the four SCREAM weeks, 0.4 % in the GSMaPv8 week, 0.02 % in the IMERGv7 week and
 nearly absent in the two E3SM weeks. (All of these are numbers of one week each, not a comparison of the data sets.)
@@ -329,7 +365,11 @@ python mcs_resolution/tracking/scream_cess2/rebuild_zarr_metadata.py --verify --
 ### Other data on scratch
 
 **On purgeable scratch only, or mainly:**
-* the SCREAM decadal and Cess2 pixel files (`/pscratch/sd/w/wcmca1/...`); their backup state was not checked (none was on the candidate list of 2026-11-23);
+* the SCREAM decadal pixel files (`/pscratch/sd/w/wcmca1/...`); their backup state was not checked (none was on the candidate list of 2026-11-23);
+* the Cess2 tracking tree of the re-run of 2026-12 (`/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs`, 59,483 files and 27,840 links, 627 GB with
+  `derived_products/`): in two HPSS zstash archives, `/home/f/feng045/SCREAMv1-cess2_mcs_latlon` (verified 2026-12-03) and the update of
+  `/home/f/feng045/SCREAMv1-cess2` (section 3; state: the PLAN log). The tree of the first tracking, `.../SCREAMv1-cess2/mcs_archive_20261202_fixed_area`, is in
+  `/home/f/feng045/SCREAMv1-cess2` (its statistics folder with the update of 2026-12-03);
 * the E3SM pixel files and yearly trees (`/pscratch/sd/f/feng045/E3SM_polun/`); HPSS backup: `docs/hpss_e3sm.md`;
 * the GSMaPv8 pixel files, tracking folders and combined input files (`/pscratch/sd/w/wcmca1/GSMaP/`) and the IMERGv7 1 degree files; HPSS: section 8;
 * the pinned code worktrees (`/pscratch/sd/f/feng045/tbpf_code_*`; the commits are in the PyFLEXTRKR-dev repository).
@@ -338,6 +378,8 @@ python mcs_resolution/tracking/scream_cess2/rebuild_zarr_metadata.py --verify --
 * 3-km CTL, global Parquet, 2000: 56,957 tracks; the yearly file has 57,891, of which 57,445 pass the global filter. The other 488 are not explained.
   The `tropics` file of the same year, which the notebooks use, matches exactly (38,019), as does the OBS tropics file of 2010 (31,067). Other years were not compared.
 * SCREAM decadal leap years (section 3, calendar) are not checked.
+* 3-km TUNE: the HEALPix monthly rain maps `mcs_monthly_rainmap_hp8_*` of the first tracking were not made again for the re-run (only the older
+  Cess1-vs-Cess2 notebook `plot_mcs_seasonal_rainmap_cess2vs1_obs.ipynb` reads them). The re-run's HEALPix mask zarr was made.
 * The PyFLEXTRKR commit of the SCREAM decadal and OBS runs is not recorded here.
 * `tests/test_rainmap_notebook.py::test_configuration_of_the_zonal_panels` fails because the legend columns of the rain-map notebook (commit f62fa14)
   differ from the values in the test. This is independent of this folder.

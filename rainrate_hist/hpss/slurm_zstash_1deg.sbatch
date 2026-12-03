@@ -6,7 +6,10 @@
 #   for T in scream cess2 imerg; do sbatch --export=ALL,TARGET=$T rainrate_hist/hpss/slurm_zstash_1deg.sbatch; done
 #
 #   TARGET   scream  update /home/f/feng045/SCREAM-decadal           (ne1024, ne256/ctl, ne256/tune)
-#            cess2   update /home/f/feng045/SCREAMv1-cess2           (SCREAMv1 Cess2, the 3-km TUNE run)
+#            cess2   update /home/f/feng045/SCREAMv1-cess2           (SCREAMv1 Cess2, the 3-km TUNE run): DONE for the first Cess2 tracking; since
+#                    the tracking re-run of 2026-12 the folder holds new 1 degree files, which are archived with the whole re-run tree by
+#                    mcs_resolution/tracking/scream_cess2/hpss/slurm_zstash_cess2_update.sbatch (into this same archive) and
+#                    slurm_zstash_cess2_latlon.sbatch (the separate archive /home/f/feng045/SCREAMv1-cess2_mcs_latlon): this target stops at once
 #            imerg   create /home/f/feng045/SCREAM-decadal/IMERGv7   (IMERG V7; later submissions update it)
 #                    2007-2017: 96,394 files (2026-11-25); 2018-2020 added 2026-11-28 (26,298 files): 122,692
 #
@@ -46,6 +49,8 @@ case "$TARGET" in
         GLOBS=("ne1024/*/mcstracking_1deg/*/*.nc" "ne256/*/*/mcstracking_1deg/*/*.nc")
         EXPECT=289047 ;;
     cess2)
+        # the 1 degree files of the re-run are archived with the whole re-run tree by the Cess2 scripts (see the header), not here
+        echo "TARGET=cess2 is closed: the 1 degree files of the Cess2 re-run are archived by mcs_resolution/tracking/scream_cess2/hpss/slurm_zstash_cess2_update.sbatch"; exit 2
         SRC=/pscratch/sd/w/wcmca1/SCREAMv1-cess2
         HPSS=/home/f/feng045/SCREAMv1-cess2
         INCLUDE="mcs/mcstracking_1deg/*.nc"

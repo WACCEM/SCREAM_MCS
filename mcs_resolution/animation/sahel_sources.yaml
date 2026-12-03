@@ -69,10 +69,11 @@ sources:
   scream3_tune:
     label: 3-km TUNE (SCREAMv1 Cess2)
     title: "SCREAM 3-km TUNE"
-    config_file: mcs_resolution/tracking/scream_cess2/config_mcs_tbpf_SCREAMv1-Cess2_rows.yml
-    trackstats_file: /global/cfs/cdirs/m1867/zfeng/E3SM/SCREAMv1/cess2/global/mcs/stats/mcs_tracks_final_20190803.0000_20210306.0000.rows
+    # the tracking re-run of 2026-12 with area_method latlon (the first tracking, fixed 100 km2 pixel, is in .../mcs_archive_20261202_fixed_area)
+    config_file: mcs_resolution/tracking/scream_cess2/as_run/campaign_201908_202103/config_mcs_tbpf_SCREAMv1-Cess2_latlon_template_stats201908_202103.yml
+    trackstats_file: /pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/stats/mcs_tracks_final_20190803.0000_20210306.0000.rows
     pixel_path: /pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/mcstracking/20190803.0000_20210306.0000/
-    selection_parquet: /global/cfs/cdirs/m1867/zfeng/E3SM/SCREAMv1/cess2/global/mcs/stats/mcs_tracks_final_combined_global_2019_2021.parquet
+    selection_parquet: /global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/cess2/stats/mcs_tracks_final_combined_global_2019_2021.parquet
     start: '2020-08-15'   # rank 1 of select_sahel_periods.py
 
   scream13_ctl:

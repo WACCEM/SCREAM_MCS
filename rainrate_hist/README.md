@@ -75,7 +75,7 @@ ncremap --no_stdin --no_cll_msr -t 1 --fl_fmt=netcdf4 -L 1 -m map_imerg0p1_to_g1
 | `OBS_2010_2020` | the input of `OBS`, over the period of `GSMaP` (2026-11-28) | as `OBS` | 2010-2020 | standard | 96,410 | as `OBS` (its 70,112 files of 2010-2017 are used as they are; 26,298 files of 2018-2020 were added); histograms on CFS: `mcs_rainhist/OBS_2010_2020/` |
 | `GSMaP` | GSMaPv8 `hourlyPrecipRate` + MergIR, MCSMIP tracking ([../mcs_resolution/tracking/gsmap](../mcs_resolution/tracking/gsmap/README.md), 2026-11-28) | `/pscratch/sd/w/wcmca1/GSMaP/mcs_tbpf/<year>/mcstracking/<period>/` | 2010-2020 | standard | 96,410 | `.../GSMaP/mcs_tbpf/<year>/mcstracking_1deg/<period>/`; histograms on CFS: `mcs_rainhist/GSMaP/` |
 | `3km_CTL` | SCREAM ne1024 (3 km) | `/pscratch/sd/w/wcmca1/SCREAM-decadal/mcs_tbpf/ne1024/<year>/mcstracking/<period>/` | 1995-2005 | noleap | 96,335 | `.../ne1024/<year>/mcstracking_1deg/<period>/` |
-| `3km_TUNE` | SCREAMv1 Cess2 | `/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/mcstracking/<period>/` | 2019-08-03 .. 2021-03-05 | noleap | 13,920 | `.../mcs/mcstracking_1deg/<period>/` |
+| `3km_TUNE` | SCREAMv1 Cess2, tracking re-run of 2026-12 (lat-lon pixel area; 1° files and histograms made again on 2026-12-03) | `/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/mcstracking/<period>/` | 2019-08-03 .. 2021-03-05 | noleap | 13,920 | `.../mcs/mcstracking_1deg/<period>/`; those of the first tracking: `.../SCREAMv1-cess2/mcs_archive_20261202_fixed_area/mcstracking_1deg/`, its histograms: `mcs_rainhist/archive_20261202_fixed_area/3km_TUNE/` (pscratch and CFS) |
 | `13km_CTL` | SCREAM ne256 control (13 km) | `.../mcs_tbpf/ne256/ctl/<year>/mcstracking/<period>/` | 1995-2005 | noleap | 96,352 | `.../ne256/ctl/<year>/mcstracking_1deg/<period>/` |
 | `13km_TUNE` | SCREAM ne256 tuned (13 km) | `.../mcs_tbpf/ne256/tune/<year>/mcstracking/<period>/` | 1995-2005 | noleap | 96,360 | `.../ne256/tune/<year>/mcstracking_1deg/<period>/` |
 | `25km` | E3SM ne120 | `/pscratch/sd/f/feng045/E3SM_polun/ne120_remap_0.1deg/mcs_tbpf_hr2p0/<year>/mcstracking/<period>/` | 2009-2011 | noleap | 26,281 | `.../<year>/mcstracking_1deg/<period>/` |
@@ -266,12 +266,15 @@ Production totals (`plan.txt` of the 7 datasets): 504,164 files, of which 35,089
 | source | HPSS | tool | member paths relative to |
 |---|---|---|---|
 | SCREAM ne1024, ne256 CTL and TUNE (289,047 files) | `/home/f/feng045/SCREAM-decadal` (the zstash archive of the pixel files, updated) | zstash | `.../SCREAM-decadal/mcs_tbpf` |
-| SCREAM Cess2 = 3-km TUNE (13,920) | `/home/f/feng045/SCREAMv1-cess2` (zstash, updated) | zstash | `.../SCREAMv1-cess2` |
+| SCREAM Cess2 = 3-km TUNE (13,920), tracking re-run of 2026-12 | `/home/f/feng045/SCREAMv1-cess2_mcs_latlon` (zstash archive of the whole tracking tree: `../mcs_resolution/tracking/scream_cess2/hpss/slurm_zstash_cess2_latlon.sbatch`); also in `/home/f/feng045/SCREAMv1-cess2` by a zstash update (`.../hpss/slurm_zstash_cess2_update.sbatch`, job 62537405 started 2026-12-03, new tars after `0000ae`; state: the log in `../docs/PLAN_mcs_environment.md`) | zstash | `.../SCREAMv1-cess2/mcs` (new archive); `.../SCREAMv1-cess2` (old archive, members `mcs/mcstracking_1deg/...`) |
+| SCREAM Cess2, first tracking (13,920; now in `.../SCREAMv1-cess2/mcs_archive_20261202_fixed_area/`) | `/home/f/feng045/SCREAMv1-cess2` (zstash, tars up to `0000ae`; members `mcs/mcstracking_1deg/...`. Once the update of the row above is complete, the same names are also stored from the re-run, and `zstash extract` returns the newest copy, i.e. the re-run's) | zstash | `.../SCREAMv1-cess2` (the old name of the folder) |
 | IMERG V7, 2007-2020 (122,692; 2018-2020 added 2026-11-28) | `/home/f/feng045/SCREAM-decadal/IMERGv7` (its own zstash archive) | zstash | `.../MCSMIP` |
 | GSMaPv8, 2010-2020 | in the yearly archives of the tracking outputs, `/home/f/feng045/GSMaP/mcs_tbpf/<year>.tar` ([../mcs_resolution/README.md](../mcs_resolution/README.md), section 8) | htar | `.../GSMaP/mcs_tbpf` |
 | E3SM 25 km and 100 km (26,281 and 105,131) | `/home/f/feng045/E3SM_polun/<model>_remap_0.1deg/mcs_tbpf_hr2p0_mcstracking_1deg.tar` | htar | the model folder (`docs/hpss_e3sm.md`) |
 
-`hpss/slurm_zstash_1deg.sbatch` (xfer QOS, `TARGET=scream|cess2|imerg`) runs the three zstash archives; its header lists the steps. In short: the number
+`hpss/slurm_zstash_1deg.sbatch` (xfer QOS, `TARGET=scream|cess2|imerg`) runs the three zstash archives; its header lists the steps. `TARGET=cess2` now
+stops at once: it archived the 1° files of the first Cess2 tracking, and the folder holds those of the re-run, which are in the new archive and (by the
+update script above) in the old one. In short: the number
 of files on disk must be the expected one; for an update the `--dry-run` list must be exactly the 1° files that are not in the index, and a dated copy
 of `index.db` is made in HPSS first; afterwards `index.db` is read back from HPSS (every file with its size and time, tar sizes) and `zstash check`
 reads the tars back and compares the md5 of every file. Submitting a job again continues from what HPSS holds (use it too when files were added).
