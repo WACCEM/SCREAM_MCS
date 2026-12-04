@@ -300,7 +300,7 @@ sources:
   3km_TUNE:
     label: "3-km TUNE (SCREAM Cess2 ne1024; environment coarsened to ne30pg2, prw on ne120pg2)"
     # The tracking re-run of 2026-12 with area_method latlon (the first tracking had a fixed 100 km2 pixel; archived in
-    # .../SCREAM-decadal/cess2/archive_20261202_fixed_area/). The same file is in E3SM/SCREAMv1/cess2/global/mcs/stats/ once wcmca1 has swapped it in
+    # .../SCREAM-decadal/cess2/archive_20261202_fixed_area/). The same file is in E3SM/SCREAMv1/cess2/global/mcs/stats/ (since 2026-12-03)
     tracks: /global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/cess2/stats/mcs_tracks_final_combined_tropics_2019_2021.parquet
     ps: null
     grids:

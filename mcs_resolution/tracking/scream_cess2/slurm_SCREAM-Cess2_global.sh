@@ -11,6 +11,11 @@
 #SBATCH --mail-type=END
 #SBATCH --mail-user=zhe.feng@pnnl.gov
 
+# SUPERSEDED (2026-12-03): job script of the FIRST Cess2 tracking (fixed pixel area), kept as its record; its folders were archived and
+# .../SCREAMv1-cess2/mcs now holds the re-run. Current tracking: gen_cess2_tracking_campaign.py
+echo "ERROR: superseded job script of the first Cess2 tracking, see gen_cess2_tracking_campaign.py"
+exit 1
+
 date
 
 module load python

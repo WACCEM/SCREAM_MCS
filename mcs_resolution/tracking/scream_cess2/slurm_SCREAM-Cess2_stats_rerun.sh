@@ -8,6 +8,11 @@
 #SBATCH --exclusive
 #SBATCH --output=/pscratch/sd/f/feng045/SCREAM-decadal/cess2/mcs_rerun/logs/log_%x_%j.log
 
+# SUPERSEDED (2026-12-03): job script of the FIRST Cess2 tracking (fixed pixel area), kept as its record; its folders were archived and
+# .../SCREAMv1-cess2/mcs now holds the re-run. Current tracking: gen_cess2_tracking_campaign.py
+echo "ERROR: superseded job script of the first Cess2 tracking, see gen_cess2_tracking_campaign.py"
+exit 1
+
 # Cess2 (SCREAM 3 km TUNE) stats re-run with row tables: identifymcs, matchpf, robustmcs, speed (no mapfeature), config
 # config_mcs_tbpf_SCREAMv1-Cess2_rows.yml. Modeled on PyFLEXTRKR-dev/config/slurm_tbpf_mcstracking_stats_multinode.sh: a Dask scheduler on the first
 # node, 64 workers on every node, then run_mcs_tbpf_unified.py of the pinned code (the worktree that made the E3SM production, with total_volrain and

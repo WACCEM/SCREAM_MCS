@@ -61,7 +61,7 @@ animation tools (`animation/sahel_common.py`) for one week each.
 | `obs` | `.../MCS_Global/V3/MCSMIP/mcstracking_mcsmip/<dates>/` (CFS) | `.../MCSMIP/stats_mcsmip/mcsmip_mcs_tracks_final_<dates>.nc` (dense netCDF) | `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/mcs_global_v3/MCSMIP/stats/` (2010-2020; the 2007-2017 files are there too) |
 | `gsmap` | `/pscratch/sd/w/wcmca1/GSMaP/mcs_tbpf/<year>/mcstracking/<dates>/` | `.../GSMaP/mcs_tbpf/<year>/stats/mcs_tracks_final_<dates>.nc` (dense netCDF; also row tables) | `.../SCREAM-decadal/mcs_global_gsmapv8/MCSMIP/stats/` |
 | `scream3_ctl` | `/pscratch/sd/w/wcmca1/SCREAM-decadal/mcs_tbpf/ne1024/<year>/mcstracking/<dates>/` | `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/ne1024/stats/` (dense netCDF) | same folder |
-| `scream3_tune` | `/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/mcstracking/20190803.0000_20210306.0000/` | `/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/stats/mcs_tracks_final_20190803.0000_20210306.0000.rows` (row tables; dense netCDF `.nc` beside it). CFS: `/global/cfs/cdirs/m1867/zfeng/E3SM/SCREAMv1/cess2/global/mcs/stats/` after the swap by `scripts/cess2_cfs_swap_latlon_wcmca1.sh` (run as wcmca1) | `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/cess2/stats/` (and the wcmca1 CFS folder after the swap) |
+| `scream3_tune` | `/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/mcstracking/20190803.0000_20210306.0000/` | `/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/stats/mcs_tracks_final_20190803.0000_20210306.0000.rows` (row tables; dense netCDF `.nc` beside it). CFS: `/global/cfs/cdirs/m1867/zfeng/E3SM/SCREAMv1/cess2/global/mcs/stats/` (monthly rain maps: `.../mcs/monthly/`; in place since 2026-12-03, identical to scratch by checksum) | `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/cess2/stats/` (the same files are in the CFS folder of the statistics) |
 | `scream13_ctl` | `.../mcs_tbpf/ne256/ctl/<year>/mcstracking/<dates>/` | `.../SCREAM-decadal/ne256/ctl/stats/` (dense netCDF) | same folder |
 | `scream13_tune` | `.../mcs_tbpf/ne256/tune/<year>/mcstracking/<dates>/` | `.../SCREAM-decadal/ne256/tune/stats/` (dense netCDF) | same folder |
 | `e3sm25` | `.../E3SM_polun/ne120_remap_0.1deg/mcs_tbpf_hr2p0/<year>/mcstracking/<dates>/` | `.../mcs_tbpf_hr2p0/<year>/stats/` (row tables and dense netCDF; CFS copy in `m1867/zfeng/E3SM_polun/.../mcs_tbpf_hr2p0/stats/`) | CFS folder of the copy |
@@ -115,7 +115,7 @@ Compared with one config per data set. The same in all: `cloudtb_core/cold/warm`
   (59,449 files, 27,840 links; job 62515607, index read back, zstash check of all members, samples identical); (2) the long-lived archive
   `/home/f/feng045/SCREAMv1-cess2` (zstash root `/pscratch/sd/w/wcmca1/SCREAMv1-cess2`) updated with the whole `mcs/` tree, including
   `mcs/derived_products/` (environment `mcs_env_3km_TUNE/`, rain-rate histograms `mcs_rainhist_3km_TUNE/`, the Sahel movie and contact sheet) and the rain-map
-  climatology in `mcs/stats/monthly/` (job 62537405, `tracking/scream_cess2/hpss/slurm_zstash_cess2_update.sbatch`; state: the PLAN log). In archive (2) the first
+  climatology in `mcs/stats/monthly/` (job 62537405, `tracking/scream_cess2/hpss/slurm_zstash_cess2_update.sbatch`; done 2026-12-03 21:32: 59,548 files and 27,840 links in tars 0000af .. 0000b1, all read back by zstash check). In archive (2) the first
   tracking keeps tars 000000 .. 0000ae under the same names `mcs/...`; zstash extract takes the newest tar for a name stored twice, but 41,831 names exist only in
   the first run: after an extract of `"mcs/*"` delete the names of `mcs/hpss_first_run_only_names_20261203.txt` (`mcs/README_hpss_restore.txt`).
 
@@ -195,18 +195,19 @@ python gen_scream_tracking_scripts.py --start-year 2000 --end-year 2000     # wr
 ```
 
 **3-km TUNE** (new workflow, the re-run of 2026-12). The wrapper uses the campaign generator of the pinned worktree `tbpf_code_a73fd65` (catalog input,
-so no `--input-dir`) and stops if the output root still holds a tracking. The track configs get `verify_step_outputs: False` (the step check of that
+so no `--input-dir`) and stops if the output root already holds a tracking. The default root, `/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs`, holds the
+current run: give a new `--root-path` for another run, or `--jobs` to repeat single jobs of the run. The track configs get `verify_step_outputs: False` (the step check of that
 code lists input files, which a catalog input does not have); `check_cess2_latlon_rerun.py tracks` checks the track steps instead.
 
 ```bash
 cd mcs_resolution/tracking/scream_cess2
-python gen_cess2_tracking_campaign.py                 # writes <root>/campaign: 20 monthly track jobs + one 4-node stats job (m1867, regular)
-python gen_cess2_tracking_campaign.py --submit        # ... and submits them (stats afterok)
-PYTHONPATH=/pscratch/sd/f/feng045/tbpf_code_a73fd65 python check_cess2_latlon_rerun.py run     # after the stats job (compute node)
+python gen_cess2_tracking_campaign.py --root-path <new folder>             # writes <root>/campaign: 20 monthly track jobs + one 4-node stats job (m1867, regular)
+python gen_cess2_tracking_campaign.py --root-path <new folder> --submit    # ... and submits them (stats afterok)
+PYTHONPATH=/pscratch/sd/f/feng045/tbpf_code_a73fd65 python check_cess2_latlon_rerun.py run     # after the stats job (compute node; --new-root for another root)
 ```
 
-The job scripts of the first tracking are still in `tracking/scream_cess2/` (the two `global` scripts log to `logs/` of the folder they are submitted
-from; `slurm_SCREAM-Cess2_stats_rerun.sh` writes to the `mcs_rerun` root).
+The configs and job scripts of the first tracking are still in `tracking/scream_cess2/` as its record. They are marked as superseded and the job
+scripts stop at the start, because the folder they used (`.../SCREAMv1-cess2/mcs`) now holds the re-run.
 
 **E3SM, 10 mm/h** (new workflow). This command is **reconstructed** from the campaign configs and job scripts (ne30, 2010); the exact command line was not saved.
 Run it from the pinned worktree so that queued jobs import that code:
@@ -368,7 +369,7 @@ python mcs_resolution/tracking/scream_cess2/rebuild_zarr_metadata.py --verify --
 * the SCREAM decadal pixel files (`/pscratch/sd/w/wcmca1/...`); their backup state was not checked (none was on the candidate list of 2026-11-23);
 * the Cess2 tracking tree of the re-run of 2026-12 (`/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs`, 59,483 files and 27,840 links, 627 GB with
   `derived_products/`): in two HPSS zstash archives, `/home/f/feng045/SCREAMv1-cess2_mcs_latlon` (verified 2026-12-03) and the update of
-  `/home/f/feng045/SCREAMv1-cess2` (section 3; state: the PLAN log). The tree of the first tracking, `.../SCREAMv1-cess2/mcs_archive_20261202_fixed_area`, is in
+  `/home/f/feng045/SCREAMv1-cess2` (section 3; verified 2026-12-03). The tree of the first tracking, `.../SCREAMv1-cess2/mcs_archive_20261202_fixed_area`, is in
   `/home/f/feng045/SCREAMv1-cess2` (its statistics folder with the update of 2026-12-03);
 * the E3SM pixel files and yearly trees (`/pscratch/sd/f/feng045/E3SM_polun/`); HPSS backup: `docs/hpss_e3sm.md`;
 * the GSMaPv8 pixel files, tracking folders and combined input files (`/pscratch/sd/w/wcmca1/GSMaP/`) and the IMERGv7 1 degree files; HPSS: section 8;

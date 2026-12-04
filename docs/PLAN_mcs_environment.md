@@ -585,3 +585,9 @@ Patterns reused (not imports): time batching and Parquet columns from `get_env_v
   the first run has: zstash extract takes the newest tar for a name stored twice, the README says to delete these after an extract of "mcs/*"), `mcs/README_hpss_restore.txt`;
   job 62537405 (`mcs_resolution/tracking/scream_cess2/hpss/slurm_zstash_cess2_update.sbatch`, include `mcs/*` and `mcs_archive_20261202_fixed_area/stats/*`: 59,548 files,
   27,840 links, 641 GB; its inline checks were tested on simulated indexes, 5 cases) RUNNING at this entry. Nothing committed.
+- 2026-12-04 CESS2 TRACKING FOLDER BROUGHT UP TO DATE (user request). Checked: the re-run's `as_run/` files equal the campaign folder of the run; the CFS swap was done by wcmca1 on
+  2026-12-03 14:00 and `.../cess2/global/mcs/{stats,monthly}` equals `/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/stats{,/monthly}` (`rsync -rcn`: 0 differences, no extra files); HPSS update job
+  62537405 ended with DONE 21:32 (87,388 members checked). Changed in `mcs_resolution/tracking/scream_cess2/`: the generator names the current input / output locations and refuses a root
+  that holds a run in month folders (before only the old layout; the default root is now the production run; `--jobs` allows single jobs again); the template reads the land mask from CFS
+  (byte-identical); `check_cess2_latlon_rerun.py` takes the first run's statistics from the CFS archive (its old path holds the re-run since the swap); the configs and job scripts of the
+  first tracking are marked as superseded and the job scripts stop at the start. READMEs: final state of the swap and of HPSS.

@@ -16,6 +16,10 @@
 #   statistics, the monthly rain maps, output checks), the period placeholders, growth_method stated (bfs = the code default the first run used),
 #   duration_range_auto_update, calendar stated (standard = the default the first run used), speed_max_nan_pair_fraction.
 #
+# Status: this is the current tracking (run 2026-12-03). Output: /pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/; statistics and monthly rain maps also in
+# /global/cfs/cdirs/m1867/zfeng/E3SM/SCREAMv1/cess2/global/mcs/{stats,monthly}/. The configs as run: as_run/campaign_201908_202103/. Since the
+# run only this header, the comment of the catalog input and the path of the land mask changed (the CFS copy, byte-identical to the scratch file of the run).
+#
 # Placeholders that the generator fills: STARTDATE, ENDDATE (the period of the job), YEAR-MONTH (folder of the month), TRACK_DIR (--root-path).
 # There is no INPUT_DIR: the input is read through the catalog.
 
@@ -61,7 +65,8 @@ timeout: 3600  # [seconds] Dask timeout limit
 startdate: 'STARTDATE'
 enddate: 'ENDDATE'
 
-# HEALPix input through the intake catalog (idfeature_driver.py): the variables of catalog_source at catalog_params
+# HEALPix input through the intake catalog (idfeature_driver.py): the variables of catalog_source at catalog_params. The entry reads
+# /pscratch/sd/w/wcmca1/SCREAMv1-cess2/healpix/SCREAMv1_1H_zoom9_20190801_20210306.zarr; copy: /global/cfs/cdirs/wcm_shr/SCREAMv1-cess2/ (same name)
 catalog_file: /global/homes/f/feng045/program/hackathon/catalog/NERSC/main.yaml
 catalog_source: scream_cess2
 catalog_params:
@@ -87,7 +92,7 @@ pixel_path_name: mcstracking
 
 # Land mask file (the 0.1 degree IMERG land-sea mask of the first run; with input_format zarr its lat/lon also give the grid of the cloudid
 # files and of the pixel area of area_method latlon)
-landmask_filename: /pscratch/sd/f/feng045/DYAMOND/maps/IMERG_landmask_180W-180E_60S-60N.nc
+landmask_filename: /global/cfs/cdirs/m1867/zfeng/gpm/map_data/IMERG_landmask_180W-180E_60S-60N.nc
 landmask_varname: landseamask
 landmask_x_dimname: lon
 landmask_y_dimname: lat

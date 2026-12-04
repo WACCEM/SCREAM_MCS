@@ -35,7 +35,8 @@ import numpy as np
 
 NEW_ROOT = "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs"
 OLD_ROOT = "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs_archive_20261202_fixed_area"
-OLD_FINAL = "/global/cfs/cdirs/m1867/zfeng/E3SM/SCREAMv1/cess2/global/mcs/stats/mcs_tracks_final_20190803.0000_20210306.0000.nc"
+# Dense statistics of the first run: in the CFS archive since the swap of 2026-12-03 14:00 (E3SM/SCREAMv1/cess2/global/mcs/stats now holds the re-run)
+OLD_FINAL = "/global/cfs/cdirs/m1867/zfeng/E3SM/SCREAMv1/cess2/global/mcs/archive_20261202_fixed_area/stats/mcs_tracks_final_20190803.0000_20210306.0000.nc"
 CODE_DIR = "/pscratch/sd/f/feng045/tbpf_code_a73fd65"                 # pinned PyFLEXTRKR checkout of the campaign
 DATES = "20190803.0000_20210306.0000"
 MONTHS = [f"{y}{m:02d}" for y, m in [(2019, m) for m in range(8, 13)] + [(2020, m) for m in range(1, 13)] + [(2021, m) for m in range(1, 4)]]

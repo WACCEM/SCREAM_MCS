@@ -1,3 +1,6 @@
+# SUPERSEDED (2026-12-03): config of the FIRST Cess2 tracking (2026-01, fixed 100 km^2 pixel area), kept as its record. The current tracking is
+# config_mcs_tbpf_SCREAMv1-Cess2_latlon_template.yml + gen_cess2_tracking_campaign.py. The run had root_path .../SCREAMv1-cess2/mcs/; that folder was
+# renamed to mcs_archive_20261202_fixed_area/ (root_path below) and .../mcs/ now holds the re-run. Do not run this file: it would write into the archive.
 ---
 # HEALPix MCS tracking configuration file
 # Tracking uses collocated Tb + Precipitation
@@ -50,7 +53,7 @@ databasename: ''  # This is not used for HEALPix data
 # Input files directory
 clouddata_path: ''  # Not needed for catalog data
 # Working directory for the tracking data
-root_path: /pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/
+root_path: /pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs_archive_20261202_fixed_area/
 # Working sub-directory names
 tracking_path_name: tracking
 stats_path_name: stats

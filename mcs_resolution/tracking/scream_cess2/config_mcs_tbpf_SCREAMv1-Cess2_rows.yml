@@ -1,3 +1,6 @@
+# SUPERSEDED (2026-12-03): statistics re-run of the FIRST Cess2 tracking (2026-11-16, fixed 100 km^2 pixel area), kept as its record. Do not run it
+# again: the links of its root (mcs_rerun/tracking, mcs_rerun/mcstracking/<dates>) point to .../SCREAMv1-cess2/mcs/, which now holds the re-run with the
+# lat-lon pixel area, so the two trackings would be mixed. Results: CFS .../cess2/global/mcs/archive_20261202_fixed_area/stats/.
 # Cess2 (SCREAM 3 km TUNE) stats re-run with row tables: identifymcs, matchpf, robustmcs, speed (no mapfeature).
 # Made from config_mcs_tbpf_SCREAMv1-Cess2.yml by replacing values only (make_cess2_rows_config.py): the MCS definition (thresholds, pixel_radius,
 # heavy_rainrate_thresh) is the one of the old run. The old results are not touched: root_path is a new folder whose tracking/ and

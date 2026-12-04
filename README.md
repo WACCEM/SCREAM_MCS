@@ -279,6 +279,10 @@ python scripts/combine_filter_mcs_trackstats.py \
     --outdir /pscratch/sd/f/feng045/SCREAM-decadal/cess2/stats --region tropics
 ```
 
+**Superseded (2026-12-03):** the two paragraphs and the commands below describe the statistics re-run of the *first* Cess2 tracking (fixed 100 km2 pixels).
+The whole tracking was run again with the lat-lon pixel area; the folder `.../cess2/global/mcs/{stats,monthly}` on CFS holds that re-run and the first
+tracking is in `.../mcs/archive_20261202_fixed_area/`. Current setup: `mcs_resolution/README.md` (sections 3 and 5) and `mcs_resolution/tracking/scream_cess2/`.
+
 **Cess2 re-run with row tables (SCREAM 3 km TUNE).** The 2026-01 Cess2 statistics were made with
 an older PyFLEXTRKR that did not write `total_volrain` / `total_heavyvolrain` (the converter fills
 such a column with NaN and prints a warning). `mcs_resolution/tracking/scream_cess2/slurm_SCREAM-Cess2_stats_rerun.sh` re-runs
