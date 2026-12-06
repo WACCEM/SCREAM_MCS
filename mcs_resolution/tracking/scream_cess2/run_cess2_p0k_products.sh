@@ -16,7 +16,8 @@
 #   rainhist  rain-rate histograms at 1 degree (3km_TUNE) and at 0.1 degree (3km_TUNE_0p1deg, --source native), checks, CFS copies
 #   env       MCS environment v1.2 (mcs_environment source 3km_TUNE; reads the CFS Parquet of the copies step): extract, check, combine, CFS copy
 #   stage     copies of <P0K>/stats (without monthly/) and <P0K>/stats/monthly to the staging folder of the shared CFS folder of wcmca1
-#             (the swap into E3SM/SCREAMv1/cess2/global/mcs is done by wcmca1 with scripts/cess2_cfs_swap_conserve_wcmca1.sh)
+#             (the swap into E3SM/SCREAMv1/cess2/global/mcs is done by wcmca1 with scripts/cess2_cfs_swap_conserve_wcmca1.sh, run from its copy
+#             /pscratch/sd/w/wcmca1/SCREAMv1-cess2/scripts/cess2_cfs_swap_conserve_wcmca1.sh: wcmca1 cannot read feng045's home)
 #   derived   copies of the histograms and the environment into <P0K>/derived_products (the layout of the archived tree), for HPSS
 # Every step except archive can be run again.
 # =====================================================================================================================================

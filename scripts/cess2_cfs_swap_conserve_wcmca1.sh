@@ -13,8 +13,11 @@
 #   4. removes the (now empty) staging folder and lists the result.
 # Not touched: mcs/archive_20261202_fixed_area/ and mcs/tracking/.
 #
-# Usage (as wcmca1):  bash cess2_cfs_swap_conserve_wcmca1.sh --dry-run     # prints every step, changes nothing (run this first)
-#                     bash cess2_cfs_swap_conserve_wcmca1.sh             # does the swap and writes a log into the archive folder
+# wcmca1 cannot read feng045's home, so the script is run from its copy in wcmca1's pscratch tree (this file in the scream repo is the source):
+#   /pscratch/sd/w/wcmca1/SCREAMv1-cess2/scripts/cess2_cfs_swap_conserve_wcmca1.sh
+# Usage (as wcmca1):
+#   bash /pscratch/sd/w/wcmca1/SCREAMv1-cess2/scripts/cess2_cfs_swap_conserve_wcmca1.sh --dry-run   # prints every step, changes nothing (run this first)
+#   bash /pscratch/sd/w/wcmca1/SCREAMv1-cess2/scripts/cess2_cfs_swap_conserve_wcmca1.sh             # does the swap and writes a log into the archive folder
 # The script stops at the first problem (set -e); nothing is deleted, only moved, so a stop in the middle can be undone with the mv commands
 # of the log (the README.md of the archive tells how to restore the HEALPix tracking).
 set -euo pipefail
