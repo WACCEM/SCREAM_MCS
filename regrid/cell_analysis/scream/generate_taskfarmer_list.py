@@ -165,7 +165,7 @@ Examples:
     parser.add_argument(
         '--script',
         type=str,
-        default='/global/homes/f/feng045/program/scream/regrid/remap_dbz_zmid_5min.sh',
+        default='/global/homes/f/feng045/program/scream/regrid/cell_analysis/scream/remap_dbz_zmid_5min.sh',
         help='Path to remap_dbz_zmid_5min.sh script (default: %(default)s)'
     )
     

@@ -44,7 +44,7 @@ BATCH_NUM=$1
 # Configuration
 BATCH_DIR="/pscratch/sd/i/iclas2/MRMS/batches"
 BATCH_FILE="${BATCH_DIR}/mrms_batch_$(printf '%02d' ${BATCH_NUM}).txt"
-SCRIPT_DIR="/global/homes/f/feng045/program/scream/regrid/mrms"
+SCRIPT_DIR="/global/homes/f/feng045/program/scream/regrid/cell_analysis/mrms"
 REMAP_SCRIPT="${SCRIPT_DIR}/remap_mrms_to_hrrr.sh"
 LOG_DIR="${BATCH_DIR}/logs"
 NUM_WORKERS=32  # Number of parallel workers (optimal for I/O and memory constraints)

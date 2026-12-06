@@ -15,7 +15,7 @@ Parallel remapping of MRMS 3D reflectivity data to HRRR grid using batch SLURM j
 ### Step 1: Create batch file lists
 
 ```bash
-cd /global/homes/f/feng045/program/scream/regrid/mrms
+cd /global/homes/f/feng045/program/scream/regrid/cell_analysis/mrms
 ./create_mrms_batches.py
 ```
 

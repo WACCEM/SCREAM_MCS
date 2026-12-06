@@ -2,7 +2,7 @@
 
 A second observational MCS data set of the resolution study: the 30-minute MergIR Tb of the IMERGv7 global MCS data set (V3) with GSMaP V8 satellite-only
 precipitation, tracked with the **MCSMIP** MCS definition and, as far as possible, exactly the settings of the published V3 tracking. Input files:
-[../../../regrid/gsmap](../../../regrid/gsmap/README.md).
+[../../../regrid/mcs_global/gsmap](../../../regrid/mcs_global/gsmap/README.md).
 
 | | |
 |---|---|

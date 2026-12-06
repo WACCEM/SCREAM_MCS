@@ -1,6 +1,6 @@
 ---
 # Tb+PF MCS tracking of the combined MergIR Tb + GSMaP V8 hourlyPrecipRate files (0.1 x 0.1 degree, hourly files with two half-hourly
-# Tb times; made by scream/regrid/gsmap). Template of gen_gsmap_tracking_campaigns.py (one job per month for idfeature, tracksingle and
+# Tb times; made by scream/regrid/mcs_global/gsmap). Template of gen_gsmap_tracking_campaigns.py (one job per month for idfeature, tracksingle and
 # gettracks, one stitched job per year for the other steps); run by runscripts/run_mcs_tbpf_unified.py (PyFLEXTRKR, branch perf-workflow).
 #
 # Base: config_mcs_tbpf_imergv7_global_template.yml of PyFLEXTRKR a73fd65. Science settings = those of the published global MCS V3

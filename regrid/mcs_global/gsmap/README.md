@@ -1,7 +1,7 @@
 # Combined MergIR Tb + GSMaP V8 hourly files (input of the GSMaPv8 MCS tracking)
 
 One file per hour, 2010-2020, in the layout of the combined MergIR Tb + IMERG V07B files that the global MCS tracking reads, with the IMERG
-field replaced by GSMaP. Tracking: [../../mcs_resolution/tracking/gsmap](../../mcs_resolution/tracking/gsmap/README.md).
+field replaced by GSMaP. Tracking: [../../../mcs_resolution/tracking/gsmap](../../../mcs_resolution/tracking/gsmap/README.md).
 
 | | |
 |---|---|
@@ -9,7 +9,7 @@ field replaced by GSMaP. Tracking: [../../mcs_resolution/tracking/gsmap](../../m
 | GSMaP input | `/pscratch/sd/w/wcmca1/GSMaP/orig/<year>/gsmap_mvk.<YYYYMMDD>.<HH>00.v8.0000.<0 or 1>.nc` (`GSMaP_RNL_V8`, extracted from HPSS `/home/f/feng045/GSMaP/orig/<year>.tar`) |
 | output | `/pscratch/sd/w/wcmca1/GSMaP/IR_GSMaP_Combined_V8/<year>/merg_<YYYYMMDDHH>_10km-pixel.nc` (about 24 MB each, 2.3 TB in all) |
 | variable | **`hourlyPrecipRate`** (satellite-only), not the gauge-adjusted `hourlyPrecipRateGC` |
-| HPSS backup of the output | `/home/f/feng045/GSMaP/IR_GSMaP_Combined_V8/<year>.tar` and `_reports.tar` (htar, members `<year>/...`; state and restore commands: [../../mcs_resolution/README.md](../../mcs_resolution/README.md), section 8) |
+| HPSS backup of the output | `/home/f/feng045/GSMaP/IR_GSMaP_Combined_V8/<year>.tar` and `_reports.tar` (htar, members `<year>/...`; state and restore commands: [../../../mcs_resolution/README.md](../../../mcs_resolution/README.md), section 8) |
 
 ## What is in a file
 
@@ -43,7 +43,7 @@ like defects of the delivered product and are copied as they are.
 
 ```bash
 PY=/global/common/software/m1867/python/pyflex26.3/bin/python
-cd /global/homes/f/feng045/program/scream/regrid/gsmap
+cd /global/homes/f/feng045/program/scream/regrid/mcs_global/gsmap
 $PY gen_combine_jobs.py --config config/gsmap_v8.yaml --nodes 2      # checks every input hour, writes jobs/ (submits nothing)
 bash jobs/submit.sh
 $PY combine_ir_gsmap.py check-outputs --config config/gsmap_v8.yaml   # files per year, leftovers, flagged hours of all run reports

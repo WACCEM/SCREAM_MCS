@@ -18,7 +18,7 @@ from datetime import date, timedelta
 # Directories
 input_dir  = '/pscratch/sd/w/wcmca1/SCREAMv1-cess2/run_conus'
 output_dir = '/pscratch/sd/w/wcmca1/SCREAMv1-cess2/remap_conus_2D_5min'
-out_list   = '/global/homes/f/feng045/program/scream/regrid/reprocess_scream2D.txt'
+out_list   = '/global/homes/f/feng045/program/scream/regrid/cell_analysis/scream/reprocess_scream2D.txt'
 
 NTIMES    = 12       # timesteps per input file
 INTERVAL  = 300      # seconds between timesteps (5 min)

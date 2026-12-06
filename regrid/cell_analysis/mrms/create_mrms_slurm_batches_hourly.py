@@ -12,7 +12,7 @@ Usage example:
     --input_dir /pscratch/sd/i/iclas2/meng/mrms/conus_2025_netcdf/MultiSensor_QPE_01H_Pass2_00.00 \
     --file_pattern 'MRMS_MultiSensor_QPE_01H_Pass2_00.00_*.nc' \
     --batch_dir /pscratch/sd/i/iclas2/MRMS/batches_hourly_qpe \
-    --remap_script /global/homes/f/feng045/program/scream/regrid/mrms/remap_mrms_QPE_to_hrrr.sh \
+    --remap_script /global/homes/f/feng045/program/scream/regrid/cell_analysis/mrms/remap_mrms_QPE_to_hrrr.sh \
     --out_dir /pscratch/sd/i/iclas2/MRMS/remap_QPE1H_hrrr \
     --tmp_dir /pscratch/sd/i/iclas2/MRMS/tmp \
     --weight_file /pscratch/sd/w/wcmca1/SCREAMv1-cess2/maps/MRMS_to_HRRR_conserve.nc \
@@ -24,7 +24,7 @@ Usage example:
     --input_dir /pscratch/sd/i/iclas2/meng/mrms/conus_2025_netcdf/MRMS_MergedReflectivityQC_L33 \
     --file_pattern 'MRMS_MergedReflectivityQC_L33_*.nc' \
     --batch_dir /pscratch/sd/i/iclas2/MRMS/batches_hourly_reflectivity \
-    --remap_script /global/homes/f/feng045/program/scream/regrid/mrms/remap_mrms_QPE_to_hrrr.sh \
+    --remap_script /global/homes/f/feng045/program/scream/regrid/cell_analysis/mrms/remap_mrms_QPE_to_hrrr.sh \
     --out_dir /pscratch/sd/i/iclas2/MRMS/remap_mergedir \
     --tmp_dir /pscratch/sd/i/iclas2/MRMS/tmp \
     --weight_file /pscratch/sd/w/wcmca1/SCREAMv1-cess2/maps/MRMS_to_MergedIR_bilinear.nc \

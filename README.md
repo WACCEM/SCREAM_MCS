@@ -457,7 +457,7 @@ recipes and the tests: `docs/hpss_e3sm.md`.
 > Jupyter session on a compute node or an `salloc` interactive session) due to the memory
 > requirements of loading large climatology and track-statistics datasets.
 
-#### `Notebooks/plot_global_mcs_climo_rainmap_decadal_imerg.ipynb`
+#### `Notebooks/mcs_legacy/plot_global_mcs_climo_rainmap_decadal_imerg.ipynb`
 
 Plots **annual and monthly mean MCS precipitation statistics** as global maps, comparing
 two SCREAM simulation sets against IMERGv7 observations.
@@ -470,7 +470,7 @@ two SCREAM simulation sets against IMERGv7 observations.
   fraction, MCS frequency, and MCS cloud frequency, saved to
   `/global/cfs/cdirs/m1867/zfeng/SCREAM-decadal/figures/`.
 
-#### `Notebooks/plot_tropical_mcs_trackstats_land_ocean.ipynb`
+#### `Notebooks/mcs_legacy/plot_tropical_mcs_trackstats_land_ocean.ipynb`
 
 Compares **tropical MCS lifetime statistics** between IMERG observations and SCREAM model
 output, separated by land vs. ocean tracks.
@@ -485,7 +485,7 @@ output, separated by land vs. ocean tracks.
 - The `scripts/combine_filter_mcs_trackstats.py` pre-processing step (Step 2c) must be
   run before running this notebook.
 
-#### `Notebooks/plot_mergir_missingdata_map.ipynb`
+#### `Notebooks/mcs_legacy/plot_mergir_missingdata_map.ipynb`
 
 Computes and visualizes the **MergedIR Tb valid-data fraction** over the full IMERGv7
 record.

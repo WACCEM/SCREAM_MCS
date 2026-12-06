@@ -12,7 +12,7 @@ set -e
 # Configuration
 BATCH_DIR="/pscratch/sd/i/iclas2/MRMS/batches"
 LOG_DIR="${BATCH_DIR}/logs"
-SLURM_SCRIPT="/global/homes/f/feng045/program/scream/regrid/mrms/slurm_remap_mrms_batch.sh"
+SLURM_SCRIPT="/global/homes/f/feng045/program/scream/regrid/cell_analysis/mrms/slurm_remap_mrms_batch.sh"
 
 # Create log directory
 mkdir -p "$LOG_DIR"

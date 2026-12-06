@@ -44,7 +44,7 @@ BATCH_NUM=$1
 # Configuration
 BATCH_DIR="/pscratch/sd/w/wcmca1/SCREAMv1-cess2/scream2D_batches"
 BATCH_FILE="${BATCH_DIR}/scream2D_batch_$(printf '%02d' ${BATCH_NUM}).txt"
-REMAP_SCRIPT="/global/homes/f/feng045/program/scream/regrid/remap_2Dvar_5min.sh"
+REMAP_SCRIPT="/global/homes/f/feng045/program/scream/regrid/cell_analysis/scream/remap_2Dvar_5min.sh"
 LOG_DIR="${BATCH_DIR}/logs"
 NUM_WORKERS=64  # 64 workers on a 128-core node (leaves headroom for OS + I/O)
 

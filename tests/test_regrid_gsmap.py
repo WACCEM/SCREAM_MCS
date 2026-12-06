@@ -1,4 +1,4 @@
-"""Tests of ``regrid/gsmap`` (combined MergIR Tb + GSMaP files) on small synthetic inputs.
+"""Tests of ``regrid/mcs_global/gsmap`` (combined MergIR Tb + GSMaP files) on small synthetic inputs.
 
 * the GSMaP rows that are copied are the Tb cell centres, the fill value and other negative values become NaN;
 * the output keeps Tb, the coordinates and the times bit for bit, and holds the GSMaP rain at both times;
@@ -19,7 +19,7 @@ import numpy as np
 import pytest
 import yaml
 
-ROOT = Path(__file__).resolve().parents[1] / "regrid" / "gsmap"
+ROOT = Path(__file__).resolve().parents[1] / "regrid" / "mcs_global" / "gsmap"
 sys.path.insert(0, str(ROOT))
 
 import combine_ir_gsmap as C  # noqa: E402

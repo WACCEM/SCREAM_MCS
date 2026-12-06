@@ -12,7 +12,7 @@
 # sbatch slurm_combine_mrms3dreflectivity.sh 1000 1999
 # sbatch slurm_combine_mrms3dreflectivity.sh 2000 2999
  
-script="/global/homes/f/feng045/program/scream/regrid/combine_mrms_3d_reflectivity.py"
+script="/global/homes/f/feng045/program/scream/regrid/cell_analysis/mrms/combine_mrms_3d_reflectivity.py"
  
 start="${1:?start offset required}"
 step="${2:-30}"
