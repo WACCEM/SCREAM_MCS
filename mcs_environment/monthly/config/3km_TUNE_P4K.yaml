@@ -1,0 +1,35 @@
+# 3-km TUNE P4K: SCREAM Cess2 +4 K SST (ne1024, TUNE setting), monthly means on ne30pg2; a copy of 3km_TUNE.yaml (P0K) with the P4K
+# folder (added 2026-12-05 for Notebooks/Cess2_P4K/). Same layout as 3km_CTL.yaml (see the comments there).
+
+name: 3km_TUNE_P4K
+label: "3-km TUNE P4K (SCREAM Cess2 +4K ne1024, monthly means on ne30pg2)"
+period: {start: 2019-08, end: 2021-02}      # the whole Cess2 record (19 months)
+calendar: noleap
+grid: ne30pg2
+
+streams:
+  monthly:
+    root: /pscratch/sd/w/wcmca1/SCREAMv1-cess2-P4K/1ma_ne30pg2
+    pattern: "1ma_ne30pg2.AVERAGE.nmonths_x1.{yyyy}-{mm}-01-00000.nc"
+    layout: ncol
+    pressure: {field: p_mid, interfaces: {ps: ps, a: hyai, b: hybi, p0: 100000.0}}
+
+    direct:
+      prw:    {raw: VapWaterPath}
+      wap500: {raw: omega_at_500hPa}
+      ps:     {raw: ps}
+      huss:   {raw: qv_2m}
+
+    interpolate:
+      hus850: {raw: qv, plev_hpa: 850}
+      hur500: {raw: RelativeHumidity, plev_hpa: 500, scale: 100.0}
+
+    # 3-D fields on the pressure levels of variables.yaml (hus, hur)
+    profile:
+      hus: {raw: qv}                                                # kg kg-1
+      hur: {raw: RelativeHumidity, scale: 100.0}                    # fraction -> %
+    # Layer means (variables.yaml: layer_hpa), pressure-weighted over the model layers, above the ground only
+    layer_mean:
+      hus_sfc850:  {raw: qv}
+      hus_850_700: {raw: qv}
+      hus_700_500: {raw: qv}

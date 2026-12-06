@@ -1,0 +1,19 @@
+# 3-km TUNE P4K (SCREAMv1 Cess2 +4 K SST), tracked from the raw output with conservative remapping (as 3km_TUNE): histograms of the original
+# 0.1 degree pixel files (calc_rainrate_hist.py run|combine|check --source native). Only the 0.1 degree histograms are made for P4K (no 1 degree
+# files); compare with 3km_TUNE_0p1deg (P0K). Used by Notebooks/Cess2_P4K/.
+name: 3km_TUNE_P4K_0p1deg
+label: "3-km TUNE P4K, 0.1 degree (SCREAMv1 Cess2 +4K)"
+calendar: noleap
+period: {start: 2019-08-03, end: 2021-03-05}
+input:
+  glob: "/pscratch/sd/w/wcmca1/SCREAMv1-cess2-P4K/mcs/mcstracking/*/mcstrack_*.nc"
+output:
+  replace: ["/mcstracking/", "/mcstracking_1deg/"]     # not used with --source native
+hist:
+  gb_per_worker: 1.5             # a 0.1 degree file per worker (README: 0.1 degree histograms)
+slurm:
+  account: m1867
+  qos: regular
+  time: "02:00:00"
+  nodes: 1
+  est_files_per_min_node: 6000   # measured for 3km_TUNE_delaunay_0p1deg: 13,920 files in 2 min on one node

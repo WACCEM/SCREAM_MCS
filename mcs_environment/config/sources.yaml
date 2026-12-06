@@ -333,6 +333,43 @@ sources:
       landmask: *landmask_stream
 
   # ------------------------------------------------------------------------------------------------------------------------------
+  3km_TUNE_P4K:
+    # SCREAM Cess2 +4 K SST (added 2026-12-05 for Notebooks/Cess2_P4K/): the layout of 3km_TUNE (P0K), tracked from the raw output with
+    # conservative remapping like P0K. Unlike P0K, the ne120pg2 output covers the whole record (2019-08-01 .. 2021-03-09, 4,684 times of
+    # 3 h, no repeat, no gap in either stream), so prw and the buoyancy exist for every track.
+    label: "3-km TUNE P4K (SCREAM Cess2 +4K ne1024; environment coarsened to ne30pg2, prw on ne120pg2)"
+    tracks: /global/cfs/cdirs/m1867/zfeng/SCREAM-cess2/P4K/stats/mcs_tracks_final_combined_tropics_2019_2021.parquet
+    ps: null
+    grids:
+      ne30pg2:  {stream: inst3h, lat: lat, lon: lon, area: area}
+      ne120pg2: {stream: inst3h_ne120, lat: lat, lon: lon, area: area}
+      imerg_0p1: *landmask_grid
+    streams:
+      inst3h:
+        root: /pscratch/sd/w/wcmca1/SCREAMv1-cess2-P4K/3hi_ne30pg2
+        pattern: "3hi_ne30pg2.INSTANT.nhours_x3.????-??-??-?????.nc"
+        reader: ncol
+        grid: ne30pg2
+        variables:
+          q850:     {derive: q_from_rh, inputs: {rh: RelativeHumidity_at_850hPa, t: T_mid_at_850hPa}, level_hpa: 850, units: "kg kg-1"}
+          rh850:    {from: RelativeHumidity_at_850hPa, scale: 100.0, level_hpa: 850, units: "%"}
+          rh500:    {from: RelativeHumidity_at_500hPa, scale: 100.0, level_hpa: 500, units: "%"}
+          omega850: {from: omega_at_850hPa, level_hpa: 850, units: "Pa s-1"}
+          omega500: {from: omega_at_500hPa, level_hpa: 500, units: "Pa s-1"}
+          pr:       {derive: sum, inputs: [precip_liq_surf_mass_flux, precip_ice_surf_mass_flux], scale: 3600000.0, units: "mm h-1"}
+      inst3h_ne120:
+        root: /pscratch/sd/w/wcmca1/SCREAMv1-cess2-P4K/3hi_ne120pg2
+        pattern: "3hi_ne120pg2_dyamond3.INSTANT.nhours_x3.????-??-??-?????.nc"
+        reader: ncol
+        grid: ne120pg2
+        variables:
+          prw: {from: VapWaterPath, units: "kg m-2"}
+          BL_CAPE:   {<<: *buoy_scream_plev, component: cape}
+          BL_SUBSAT: {<<: *buoy_scream_plev, component: subsat}
+          BL_TOT:    {<<: *buoy_scream_plev, component: total}
+      landmask: *landmask_stream
+
+  # ------------------------------------------------------------------------------------------------------------------------------
   25km:
     label: "25-km (E3SMv3 ne120)"
     tracks: /global/cfs/cdirs/m1867/zfeng/E3SM_polun/ne120_remap_0.1deg/mcs_tbpf_hr2p0/stats/mcs_tracks_final_combined_tropics_2009_2011.parquet

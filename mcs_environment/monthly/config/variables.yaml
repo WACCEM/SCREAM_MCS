@@ -9,7 +9,7 @@ prw:
   long_name: "Water Vapor Path"
   standard_name: atmosphere_mass_content_of_water_vapor
   units: "kg m-2"
-  valid_range: [0.0, 90.0]
+  valid_range: [0.0, 120.0]       # Cess2 P4K (+4 K SST) monthly means reach 98 kg m-2 (July 2020); the range catches unit mistakes
 
 hus850:
   long_name: "Specific Humidity at 850 hPa"
@@ -61,7 +61,7 @@ huss:
   long_name: "Near-Surface (2 m) Specific Humidity"
   standard_name: specific_humidity
   units: "1"
-  valid_range: [0.0, 0.035]
+  valid_range: [0.0, 0.045]       # Cess2 P4K (+4 K SST) monthly means reach 0.0351 (August 2020)
 
 hus_sfc850:
   long_name: "Specific Humidity, Pressure-Weighted Mean from the Surface to 850 hPa"
