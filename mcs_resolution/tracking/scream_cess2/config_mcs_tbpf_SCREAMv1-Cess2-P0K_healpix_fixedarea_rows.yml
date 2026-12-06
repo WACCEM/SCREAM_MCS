@@ -1,6 +1,12 @@
-# SUPERSEDED (2026-12-03): config of the FIRST Cess2 tracking (2026-01, fixed 100 km^2 pixel area), kept as its record. The current tracking is
-# config_mcs_tbpf_SCREAMv1-Cess2_latlon_template.yml + gen_cess2_tracking_campaign.py. The run had root_path .../SCREAMv1-cess2/mcs/; that folder was
-# renamed to mcs_archive_20261202_fixed_area/ (root_path below) and .../mcs/ now holds the re-run. Do not run this file: it would write into the archive.
+# SUPERSEDED (2026-12-03): statistics re-run of the FIRST Cess2 tracking (2026-11-16, fixed 100 km^2 pixel area), kept as its record. Do not run it
+# again: the links of its root (mcs_rerun/tracking, mcs_rerun/mcstracking/<dates>) point to .../SCREAMv1-cess2/mcs/, which held the HEALPix re-run with
+# the lat-lon pixel area from 2026-12-03 and holds the conservative re-track since 2026-12-04, so the trackings would be mixed (the first tracking itself
+# is in .../SCREAMv1-cess2/mcs_archive_20261202_fixed_area/). Results: CFS .../cess2/global/mcs/archive_20261202_fixed_area/stats/.
+# Cess2 (SCREAM 3 km TUNE) stats re-run with row tables: identifymcs, matchpf, robustmcs, speed (no mapfeature).
+# Made from config_mcs_tbpf_SCREAMv1-Cess2-P0K_healpix_fixedarea.yml (then config_mcs_tbpf_SCREAMv1-Cess2.yml) by replacing values only (make_cess2_rows_config.py): the MCS definition (thresholds, pixel_radius,
+# heavy_rainrate_thresh) is the one of the old run. The old results are not touched: root_path is a new folder whose tracking/ and
+# mcstracking/<dates>/ are links to the old cloudid and pixel files, and whose stats/ links the old trackstats_sparse and tracknumbers files.
+# speed reads the OLD pixel files (mapfeature is not run), so it is valid only if the new robust MCS set equals the old one (checked after the run).
 ---
 # HEALPix MCS tracking configuration file
 # Tracking uses collocated Tb + Precipitation
@@ -10,16 +16,16 @@ run_idfeature : False         # parallel
 run_tracksingle : False       # parallel
 run_gettracks : False         # serial
 run_trackstats : False        # parallel
-run_identifymcs : False       # serial
-run_matchpf : False           # parallel
-run_robustmcs : False         # serial
+run_identifymcs : True       # serial
+run_matchpf : True           # parallel
+run_robustmcs : True         # serial
 run_mapfeature : False        # parallel
-run_speed : False             # parallel
-run_remap_healpix: True       # parallel
+run_speed : True             # parallel
+run_remap_healpix: False       # parallel
 
 # Parallel processing set up
 # run_parallel: 1 (local cluster), 2 (Dask MPI)
-run_parallel: 1
+run_parallel: 2
 nprocesses : 128  # Number of processors to use if run_parallel=1
 dask_tmp_dir: /tmp  # Dask temporary directory if run_parallel=1
 timeout: 3600  # [seconds] Dask timeout limit
@@ -53,7 +59,7 @@ databasename: ''  # This is not used for HEALPix data
 # Input files directory
 clouddata_path: ''  # Not needed for catalog data
 # Working directory for the tracking data
-root_path: /pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs_archive_20261202_fixed_area/
+root_path: /pscratch/sd/f/feng045/SCREAM-decadal/cess2/mcs_rerun/
 # Working sub-directory names
 tracking_path_name: tracking
 stats_path_name: stats
@@ -174,6 +180,12 @@ track_number_for_speed: pcptracknumber
 track_field_for_speed: precipitation
 min_size_thresh_for_speed: 20 # [km] Min PF major axis length to calculate movement
 max_speed_thresh: 50  # [m/s]
+speed_max_nan_pair_fraction: 0.05  # [fraction 0-1] largest share of the measured feature pairs that may have NO measurable movement before the speed step stops with an error.
+                                   # A pair has none when the track occupies a single row or column of the grid in both pixel files (empty bounding box), or when the largest values of the
+                                   # cross-correlation map are tied (no pixel above its 99.5 % quantile, e.g. a model field that is constant over blocks of pixels): no peak position.
+                                   # Such pairs get NaN movement (like tracks that are too small), are logged and counted (output attributes speed_pairs_without_movement and
+                                   # speed_pairs_measured); a few are a corner case, a large share means the pixel files are inconsistent. 0: stop if any pair has none; 1: never stop.
+                                   # Default (key absent or null): 0.05
 max_speed_for_trajectory_smoothing: 40  # [m/s] Max speed for smoothing lat/lon (only for visualization)
 
 # MCSMIP standardized outputs (Zarr)
@@ -206,3 +218,11 @@ zarr_output_presets:
     out_filebase: scream2D_hrly_mcsmask_
     zoom: 8  # zoom level to remap
     version: v1  # version in zarr filename
+stats_format: rows
+robustmcs_definition: mcsmip
+run_dense_netcdf: True
+run_rainmap: False
+run_trackpcp: False
+verify_step_outputs: True
+skip_completed_steps: False
+step_profile_dir: /pscratch/sd/f/feng045/SCREAM-decadal/cess2/mcs_rerun/profile

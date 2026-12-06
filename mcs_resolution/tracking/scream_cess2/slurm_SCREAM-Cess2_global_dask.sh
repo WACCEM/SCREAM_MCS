@@ -69,7 +69,7 @@ sleep 10
 
 # Run Python
 python /global/homes/f/feng045/program/PyFLEXTRKR-dev/runscripts/run_mcs_tbpf_mcsmip.py \
-    /global/homes/f/feng045/program/scream/mcs_resolution/tracking/scream_cess2/config_mcs_tbpf_SCREAMv1-Cess2.yml \
+    /global/homes/f/feng045/program/scream/mcs_resolution/tracking/scream_cess2/config_mcs_tbpf_SCREAMv1-Cess2-P0K_healpix_fixedarea.yml \
     $scheduler_file
 
 # Clean up the scheduler

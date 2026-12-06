@@ -14,7 +14,7 @@ echo "ERROR: superseded job script of the first Cess2 tracking, see gen_cess2_tr
 exit 1
 
 # Cess2 (SCREAM 3 km TUNE) stats re-run with row tables: identifymcs, matchpf, robustmcs, speed (no mapfeature), config
-# config_mcs_tbpf_SCREAMv1-Cess2_rows.yml. Modeled on PyFLEXTRKR-dev/config/slurm_tbpf_mcstracking_stats_multinode.sh: a Dask scheduler on the first
+# config_mcs_tbpf_SCREAMv1-Cess2-P0K_healpix_fixedarea_rows.yml. Modeled on PyFLEXTRKR-dev/config/slurm_tbpf_mcstracking_stats_multinode.sh: a Dask scheduler on the first
 # node, 64 workers on every node, then run_mcs_tbpf_unified.py of the pinned code (the worktree that made the E3SM production, with total_volrain and
 # total_heavyvolrain in matchpf).
 #
@@ -31,7 +31,7 @@ WORKERS_PER_NODE=64                               # Dask workers per node, one t
 WORKER_MEMORY=7GB                                 # memory limit of a worker
 ENV=/global/common/software/m1867/python/pyflex26.3
 CODE=/pscratch/sd/f/feng045/tbpf_code_a4b8ad8     # pinned worktree: the code of the E3SM production runs
-CONFIG=/global/u1/f/feng045/program/scream/mcs_resolution/tracking/scream_cess2/config_mcs_tbpf_SCREAMv1-Cess2_rows.yml
+CONFIG=/global/u1/f/feng045/program/scream/mcs_resolution/tracking/scream_cess2/config_mcs_tbpf_SCREAMv1-Cess2-P0K_healpix_fixedarea_rows.yml
 ROOT=/pscratch/sd/f/feng045/SCREAM-decadal/cess2/mcs_rerun
 SCHED=$ROOT/logs/scheduler_${JOBID}.json
 date

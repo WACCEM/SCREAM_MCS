@@ -1,4 +1,7 @@
 # 3-km TUNE (SCREAMv1 Cess2): input pixel files, period, calendar and output place of the 1 degree files. Settings shared by all datasets are in common.yaml.
+# Since 2026-12-04 the input is the re-track from the raw output with conservative remapping (the remap step of PyFLEXTRKR); the tracking of
+# 2026-12-03 from the HEALPix store (Delaunay + nearest) is the dataset 3km_TUNE_delaunay, and its histograms of 2026-12-03 are archived in
+# <work_root>/archive_20261204_healpix_delaunay/3km_TUNE (pscratch and CFS)
 name: 3km_TUNE
 label: "3-km TUNE (SCREAMv1 Cess2)"
 calendar: noleap                 # standard (leap days) | noleap

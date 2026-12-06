@@ -287,7 +287,7 @@ tracking is in `.../mcs/archive_20261202_fixed_area/`. Current setup: `mcs_resol
 an older PyFLEXTRKR that did not write `total_volrain` / `total_heavyvolrain` (the converter fills
 such a column with NaN and prints a warning). `mcs_resolution/tracking/scream_cess2/slurm_SCREAM-Cess2_stats_rerun.sh` re-runs
 identifymcs, matchpf, robustmcs and speed (not mapfeature) with `stats_format: rows`
-(`mcs_resolution/tracking/scream_cess2/config_mcs_tbpf_SCREAMv1-Cess2_rows.yml`; 4 nodes, about 30 minutes) in a new root
+(`mcs_resolution/tracking/scream_cess2/config_mcs_tbpf_SCREAMv1-Cess2-P0K_healpix_fixedarea_rows.yml`; 4 nodes, about 30 minutes) in a new root
 `/pscratch/sd/f/feng045/SCREAM-decadal/cess2/mcs_rerun/` that links the old cloudid and pixel
 files, so the old tree is untouched. The speed step reads the old pixel files, which is valid
 only because the new robust MCS set is identical to the old one (79,370 tracks, same start times

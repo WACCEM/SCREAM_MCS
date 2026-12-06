@@ -1,0 +1,19 @@
+# 3-km TUNE (SCREAMv1 Cess2), the re-track of 2026-12-04 from the raw output with conservative remapping (see 3km_TUNE.yaml): histograms of the
+# original 0.1 degree pixel files (calc_rainrate_hist.py run|combine|check --source native), for the comparison of the regridding methods at the
+# grid of the tracking. The same input as 3km_TUNE.yaml; its own name, because the histograms of a dataset go to <work_root>/<name>.
+name: 3km_TUNE_0p1deg
+label: "3-km TUNE, 0.1 degree (SCREAMv1 Cess2)"
+calendar: noleap
+period: {start: 2019-08-03, end: 2021-03-05}
+input:
+  glob: "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs/mcstracking/*/mcstrack_*.nc"
+output:
+  replace: ["/mcstracking/", "/mcstracking_1deg/"]     # not used with --source native
+hist:
+  gb_per_worker: 1.5
+slurm:
+  account: m1867
+  qos: regular
+  time: "02:00:00"
+  nodes: 1
+  est_files_per_min_node: 300

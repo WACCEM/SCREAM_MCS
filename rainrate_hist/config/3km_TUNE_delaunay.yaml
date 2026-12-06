@@ -1,0 +1,19 @@
+# 3-km TUNE (SCREAMv1 Cess2) as tracked from the HEALPix zoom-9 store (Delaunay interpolation to zoom 9, then the nearest HEALPix cell of every
+# 0.1 degree pixel): the tracking of 2026-12-03, archived 2026-12-04 when P0K was re-tracked from its raw output with conservative remapping
+# (3km_TUNE.yaml). For the comparison of the two regridding methods (Notebooks/regrid_method_comparison). The 1 degree files exist (made 2026-12-03,
+# when the tree was .../mcs/): only the histograms are made. Settings shared by all datasets are in common.yaml.
+name: 3km_TUNE_delaunay
+label: "3-km TUNE, HEALPix Delaunay input (SCREAMv1 Cess2, archived)"
+calendar: noleap                 # standard (leap days) | noleap
+period: {start: 2019-08-03, end: 2021-03-05}       # first and last day, both included
+input:
+  glob: "/pscratch/sd/w/wcmca1/SCREAMv1-cess2/mcs_archive_20261204_healpix_delaunay/mcstracking/*/mcstrack_*.nc"
+output:
+  # The 1 degree file of a pixel file has the same name and period folder: the text 'from' of the path (it must occur exactly once) becomes 'to'
+  replace: ["/mcstracking/", "/mcstracking_1deg/"]
+slurm:
+  account: m1867
+  qos: regular
+  time: "00:30:00"
+  nodes: 1
+  est_files_per_min_node: 2300
