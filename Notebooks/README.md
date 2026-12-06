@@ -14,7 +14,6 @@ edit of each notebook (file modification time).
 | [Cess2_P4K/](Cess2_P4K) | SCREAM Cess2 P0K (control) and P4K versions of the `mcs_resolution` notebooks | 8 | 2026-12-05 |
 | [regrid_method_comparison/](regrid_method_comparison) | SCREAM 3-km Cess2 P0K tracked twice: conservative remapping vs Delaunay + nearest (track statistics, rain-rate PDF) | 2 | 2026-12-05 |
 | [tests/](tests) | Test and scratch notebooks: map projections, fonts, reading HEALPix data and MCS masks, cold pool snapshots | 6 | 2026-10-13 |
-| `deleteme/` | One file, an identical copy of `mcs_legacy/plot_mcs_rain_hovmoller.ipynb` | 1 | 2024-08-27 |
 
 ## Timeline
 
