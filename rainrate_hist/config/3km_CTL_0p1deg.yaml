@@ -1,0 +1,19 @@
+# 3-km CTL (SCREAM ne1024): histograms of the original 0.1 degree pixel files (calc_rainrate_hist.py run|combine|check --source native).
+# The same input, period and calendar as 3km_CTL.yaml; its own name, because the histograms of a dataset go to <work_root>/<name>.
+# Made 2026-12-05 for the 0.1 degree rain-rate PDFs of all sources (Notebooks/mcs_resolution/plot_tropical_rainrate_pdf_all_sources_0p1deg.ipynb).
+name: 3km_CTL_0p1deg
+label: "3-km CTL (SCREAM ne1024), 0.1 degree"
+calendar: noleap                 # standard (leap days) | noleap
+period: {start: 1995-01-01, end: 2005-12-31}       # first and last day, both included (file time stamps from start 00:00 up to the end of the last day)
+input:
+  glob: "/pscratch/sd/w/wcmca1/SCREAM-decadal/mcs_tbpf/ne1024/[0-9][0-9][0-9][0-9]/mcstracking/*/mcstrack_*.nc"
+output:
+  replace: ["/mcstracking/", "/mcstracking_1deg/"]     # not used with --source native
+hist:
+  gb_per_worker: 1.5             # a 0.1 degree file per worker (README: 0.1 degree histograms)
+slurm:
+  account: m1867
+  qos: regular
+  time: "02:00:00"
+  nodes: 1
+  est_files_per_min_node: 6000   # measured for 3km_TUNE_delaunay_0p1deg: 13,920 files in 2 min on one node
